@@ -160,7 +160,7 @@ struct UpdatesPanel:View {
     @AppStorage("autoUpdates") private var auto = false
     var body:some View {
         VStack(alignment:.leading,spacing:14) {
-            Text("Lynko " + appVersion + " · " + updateArch).font(.title2.bold())
+            Text("Lynko " + appVersion + " · " + updateArch).font(DS.TypeStyle.page)
             Link("Lynko · GitHub Releases",destination:releasesURL)
             Divider()
             Toggle("Buscar actualizaciones una vez al día",isOn:$auto)
@@ -170,12 +170,12 @@ struct UpdatesPanel:View {
                 Text(center.status).textSelection(.enabled)
             }
             if let date = center.checked {
-                Text("Última consulta " + date.formatted(date:.abbreviated,time:.shortened)).font(.caption).foregroundColor(.secondary)
+                Text("Última consulta " + date.formatted(date:.abbreviated,time:.shortened)).font(DS.TypeStyle.meta).foregroundColor(.secondary)
             }
             actions
             if let notes = center.release?.notes, !notes.isEmpty {
                 Divider()
-                Text("Notas de la versión").font(.headline)
+                Text("Notas de la versión").font(DS.TypeStyle.section)
                 Text(notes).textSelection(.enabled)
             }
         }
@@ -186,12 +186,12 @@ struct UpdatesPanel:View {
                 Button("Buscar ahora") { center.check() }.disabled(center.busy || center.staged != nil)
                 if let link = center.release?.link, let url = URL(string:link) { Link("Ver publicación",destination:url) }
                 if center.staged == nil && center.release?.state == "ready" {
-                    Button("Descargar") { center.download() }.buttonStyle(.borderedProminent).disabled(center.busy)
+                    Button("Descargar") { center.download() }.buttonStyle(LynkoButton(.primary)).disabled(center.busy)
                 }
             }
             if let folder = center.staged {
                 HStack {
-                    Button("Instalar y reiniciar…") { center.install(model) }.buttonStyle(.borderedProminent).disabled(center.busy)
+                    Button("Instalar y reiniciar…") { center.install(model) }.buttonStyle(LynkoButton(.primary)).disabled(center.busy)
                     Button("Mostrar descarga") { NSWorkspace.shared.open(folder.appendingPathComponent("unpacked")) }
                     Button("Descartar") { center.discard() }
                 }

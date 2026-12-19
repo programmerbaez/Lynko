@@ -33,7 +33,7 @@ cp Info.plist "$app/Contents/"
 mkdir -p "$app/Contents/Resources"
 cp Resources/* "$app/Contents/Resources/"
 test -s "$app/Contents/Resources/Lynko.icns"
-xcrun swiftc -swift-version 5 -parse-as-library -O -target "$arch-apple-macosx12.7" -import-objc-header Bridge.h Lynko.swift Tools.swift Panels.swift Catalog.swift Mail.swift Updates.swift PHPResolver.swift MenuBar.swift Design.swift -framework UserNotifications -framework WebKit "$lib" -framework SwiftUI -framework AppKit -framework Security -framework SystemConfiguration -liconv -o "$app/Contents/MacOS/Lynko"
+xcrun swiftc -swift-version 5 -parse-as-library -O -target "$arch-apple-macosx12.7" -import-objc-header Bridge.h Lynko.swift Tools.swift Panels.swift Catalog.swift Mail.swift Updates.swift PHPResolver.swift MenuBar.swift Commands.swift DesignSystem.swift Design.swift -framework UserNotifications -framework WebKit "$lib" -framework SwiftUI -framework AppKit -framework Security -framework SystemConfiguration -liconv -o "$app/Contents/MacOS/Lynko"
 codesign --force --sign - "$app"
 codesign --verify "$app"
 if [[ "${FARO_PACKAGE:-0}" != 1 ]]; then open "$app"; fi

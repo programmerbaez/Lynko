@@ -34,9 +34,7 @@ struct ExtraPanels: View {
         }
     }
     func output(_ text:String) -> some View {
-        ScrollView {
-            Text(text.isEmpty ? "Sin salida todavía" : text).font(.system(.caption,design:.monospaced)).textSelection(.enabled).frame(maxWidth:.infinity,alignment:.leading)
-        }.frame(height:180).padding(8).background(Color.secondary.opacity(0.08)).cornerRadius(8)
+        LogPanel(text:text)
     }
     var runtimes: some View {
         RuntimeTable(kind:"php",selection:$php,tools:tools).id("php")
@@ -45,20 +43,19 @@ struct ExtraPanels: View {
         RuntimeTable(kind:"node",selection:$node,tools:tools).id("node")
     }
     var databases:some View {
-        VStack(alignment:.leading,spacing:12) {
-            Text("Bases de datos locales").font(.headline)
+        VStack(alignment:.leading,spacing:DS.Space.m) {
+            Text("Bases de datos locales").font(DS.TypeStyle.section)
             Text("La primera ejecución crea datos privados y credenciales nuevas. Copia la configuración solo cuando el registro indique que está listo.")
             database("MySQL 8","mysql","mysql8",13306)
             database("PostgreSQL 16","postgres","postgresql16",15432)
             database("Redis","redis","redis",16379)
             Divider()
-            Text("Colas Laravel").font(.headline)
+            Text("Colas Laravel").font(DS.TypeStyle.section)
         }
     }
     func database(_ title:String,_ key:String,_ package:String,_ port:Int) -> some View {
-        GroupBox {
-            VStack(alignment:.leading) {
-                Text("\(title)  ·  127.0.0.1:\(port)").font(.headline)
+        VStack(alignment:.leading,spacing:DS.Space.m) {
+                Text("\(title)  ·  127.0.0.1:\(port)").font(DS.TypeStyle.section)
                 HStack {
                     Button("Instalar") { tools.install(package) }.disabled(tools.active(key))
                     Button(tools.active(key) ? "Detener" : "Iniciar") {
@@ -71,19 +68,18 @@ struct ExtraPanels: View {
                     }
                     Button("Registro") { tools.selectedLog = key }
                 }
-            }.frame(maxWidth:.infinity,alignment:.leading).padding(6)
-        }
+            }.panel()
     }
     var javascript:some View {
-        VStack(alignment:.leading,spacing:12) {
+        VStack(alignment:.leading,spacing:DS.Space.m) {
             nodeTable
-            VStack(alignment:.leading,spacing:12) {
-            Text("Scripts por proyecto").font(.headline)
+            VStack(alignment:.leading,spacing:DS.Space.m) {
+            Text("Scripts por proyecto").font(DS.TypeStyle.section)
             if model.sites.isEmpty { Text("Agrega un sitio para ejecutar sus scripts.").foregroundColor(.secondary) }
             Text("Usa una carpeta con node y npm. Los scripts del proyecto se ejecutan con tus permisos.")
             ForEach(model.sites) { s in
                 let key = "node-\(s.port)"
-                Text(s.name).font(.headline)
+                Text(s.name).font(DS.TypeStyle.section)
                 HStack {
                     ForEach(["install","dev","build"],id:\.self) { task in
                         Button(task == "install" ? "npm install" : "npm run " + task) {
@@ -98,8 +94,8 @@ struct ExtraPanels: View {
         }
     }
     var domains:some View {
-        VStack(alignment:.leading,spacing:12) {
-            Text("HTTPS local con Caddy").font(.headline)
+        VStack(alignment:.leading,spacing:DS.Space.m) {
+            Text("HTTPS local con Caddy").font(DS.TypeStyle.section)
             Text("Agrega el dominio, inicia PHP y HTTPS, y autoriza la raíz local si quieres que el navegador confíe en ella. Reinicia HTTPS si cambia la lista de sitios.")
             HStack {
                 Button("Instalar Caddy") { tools.install("caddy") }
@@ -121,7 +117,7 @@ struct ExtraPanels: View {
         }
     }
     var tunnels:some View {
-        VStack(alignment:.leading,spacing:12) {
+        VStack(alignment:.leading,spacing:DS.Space.m) {
             Button("Instalar cloudflared") { tools.install("cloudflared") }
             Text("Un túnel permite acceso público al sitio completo. Usa datos de prueba, autenticación y APP_DEBUG=false. No compartas herramientas de administración.")
             ForEach(model.sites) { s in
@@ -151,7 +147,7 @@ struct ExtraPanels: View {
         })).disabled(model.running.contains(s.port) || model.running.contains(s.worker))
     }
     var captures:some View {
-        VStack(alignment:.leading,spacing:12) {
+        VStack(alignment:.leading,spacing:DS.Space.m) {
             Text("Detén PHP y la cola para cambiar la captura. Usa faro_dump($valor) o dump() si el framework conserva el manejador de Symfony. Los datos se guardan localmente.")
             ForEach(model.sites) { s in
                 let file = URL(fileURLWithPath:s.log + ".dump")
@@ -201,11 +197,11 @@ struct ExtraPanels: View {
         }
     }
     var integrations:some View {
-        VStack(alignment:.leading,spacing:12) {
+        VStack(alignment:.leading,spacing:DS.Space.m) {
             Button("Diagnóstico del entorno") { tools.script("diagnostico","diagnostics.sh",[php]) }
             Button("Abrir datos de Lynko") { NSWorkspace.shared.open(dataDir) }
             ForEach(model.sites) { s in
-                Text(s.name).font(.headline)
+                Text(s.name).font(DS.TypeStyle.section)
                 HStack {
                     ForEach(["Visual Studio Code","Terminal","PhpStorm"],id:\.self) { app in
                         Button(app) { tools.start("open","/usr/bin/open",["-a",app,s.root]) }
@@ -218,8 +214,8 @@ struct ExtraPanels: View {
     }
     var shortcuts:some View {
         VStack(alignment:.leading,spacing:14) {
-            Text("Atajos dentro de Lynko").font(.headline)
-            Text("⌘N   Agregar sitio\n⌘1   General\n⌘2   Sitios\n⌘3   PHP\n⌘4   Servicios\n⌘5   Correo\n⌘6   Registros\n⌘7   Node\n⌘8   Dominios\n⌘9   Expose\n⇧⌘D   Depurador\n⇧⌘M   Dumps\n⇧⌘I   Integraciones").lineSpacing(8)
+            Text("Atajos dentro de Lynko").font(DS.TypeStyle.section)
+            Text("⌘K   Paleta de comandos\n⌘,   Ajustes\n⌘N   Agregar sitio\n⌘1   General\n⌘2   Sitios\n⌘3   PHP\n⌘4   Servicios\n⌘5   Correo\n⌘6   Registros\n⌘7   Node\n⌘8   Dominios\n⌘9   Expose\n⇧⌘D   Depurador\n⇧⌘M   Dumps\n⇧⌘I   Integraciones").lineSpacing(8)
         }
     }
 }
@@ -240,8 +236,54 @@ private struct ToolOutput:View {
         }
     }
     var body:some View {
-        ScrollView { Text(value).font(.system(.caption,design:.monospaced)).textSelection(.enabled) }
-            .frame(height:180).onAppear { load() }
+        LogPanel(text:value).onAppear { load() }
             .onReceive(Timer.publish(every:2,on:.main,in:.default).autoconnect()) { _ in load() }
+    }
+}
+
+private struct LogPanel:View {
+    let text:String
+    var body:some View {
+        VStack(spacing:DS.Space.s) {
+            HStack {
+                Label("Consola",systemImage:"terminal").font(DS.TypeStyle.meta.bold()).foregroundColor(.white)
+                Spacer()
+                Button("Copiar") { copyText(text) }.disabled(text.isEmpty)
+            }
+            LogText(value:text.isEmpty ? "Sin salida todavía" : text).frame(height:180)
+        }.padding(DS.Space.l).background(Color(white:0.085)).cornerRadius(DS.Radius.m)
+            .environment(\.colorScheme,.dark)
+    }
+}
+private struct LogText:NSViewRepresentable {
+    let value:String
+    func makeNSView(context:Context) -> NSScrollView {
+        let scroll = NSTextView.scrollableTextView()
+        scroll.drawsBackground = false
+        if let text = scroll.documentView as? NSTextView {
+            text.drawsBackground = false
+            text.isEditable = false
+            text.isSelectable = true
+            text.textContainer?.widthTracksTextView = true
+        }
+        return scroll
+    }
+    func updateNSView(_ scroll:NSScrollView,context:Context) {
+        guard let text = scroll.documentView as? NSTextView, text.string != value else { return }
+        let result = NSMutableAttributedString(string:"")
+        let font = NSFont.monospacedSystemFont(ofSize:NSFont.smallSystemFontSize,weight:.regular)
+        let lines = value.components(separatedBy:"\n")
+        for (i,line) in lines.enumerated() {
+            let lower = line.lowercased()
+            let color:NSColor
+            if ["error","fatal","exception","failed"].contains(where:{ lower.contains($0) }) {
+                color = NSColor(srgbRed:1,green:0.56,blue:0.56,alpha:1)
+            } else if lower.contains("warn") || lower.contains("aviso") || lower.contains("advertencia") {
+                color = NSColor(srgbRed:1,green:0.78,blue:0.43,alpha:1)
+            } else { color = NSColor(white:0.9,alpha:1) }
+            result.append(NSAttributedString(string:(i == 0 ? "" : "\n") + line,attributes:[.font:font,.foregroundColor:color]))
+        }
+        text.textStorage?.setAttributedString(result)
+        DispatchQueue.main.async { text.scrollToEndOfDocument(nil) }
     }
 }

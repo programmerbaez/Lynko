@@ -121,10 +121,10 @@ struct RuntimeTable:View {
         catalog.filterRows(filter,availableOnly)
     }
     var body:some View {
-        VStack(alignment:.leading,spacing:12) {
+        VStack(alignment:.leading,spacing:DS.Space.m) {
             header
             controls
-            if !catalog.note.isEmpty { Text(catalog.note).font(.caption).foregroundColor(.orange) }
+            if !catalog.note.isEmpty { Text(catalog.note).font(DS.TypeStyle.meta).foregroundColor(.orange) }
             if catalog.loading { ProgressView("Actualizando versiones de " + title + "…").controlSize(.small) }
             if busy { Text("Operación en curso. Consulta la salida antes de cerrar Lynko.").foregroundColor(.secondary) }
             table
@@ -139,8 +139,8 @@ struct RuntimeTable:View {
     }
     private var header:some View {
         HStack {
-            VStack(alignment:.leading,spacing:4) {
-                Text("Versiones de " + title).font(.headline)
+            VStack(alignment:.leading,spacing:DS.Space.xs) {
+                Text("Versiones de " + title).font(DS.TypeStyle.section)
                 Text("macOS " + runtimeOS + "  ·  " + runtimeArch).foregroundColor(.secondary)
             }
             Spacer()
@@ -162,16 +162,16 @@ struct RuntimeTable:View {
                 Text("Instalación local")
                 Spacer()
                 Text("Acciones")
-            }.font(.caption.bold()).foregroundColor(.secondary).padding(9)
+            }.font(DS.TypeStyle.meta.bold()).foregroundColor(.secondary).padding(9)
             Divider()
-            if catalog.visible.isEmpty && !catalog.loading { Text("Sin resultados. Revisa el filtro o actualiza el catálogo.").padding(12) }
+            if catalog.visible.isEmpty && !catalog.loading { Text("Sin resultados. Revisa el filtro o actualiza el catálogo.").padding(DS.Space.m) }
             ForEach(displayed) { branch in
                 ReleaseLine(kind:kind,row:branch,selection:$selection,tools:tools)
                     .disabled(busy)
                 Divider()
             }
             if lastBatch > 0 { paging }
-        }.overlay(RoundedRectangle(cornerRadius:6).strokeBorder(Color.primary.opacity(0.12)))
+        }.overlay(RoundedRectangle(cornerRadius:DS.Radius.s).strokeBorder(DS.hairline))
     }
     private var paging:some View {
         HStack {
@@ -180,18 +180,18 @@ struct RuntimeTable:View {
             Button("Anterior") { batch = max(0,min(batch,lastBatch)-1) }.disabled(batch == 0)
             Text("\(min(batch,lastBatch)+1) / \(lastBatch+1)").monospacedDigit()
             Button("Siguiente") { batch += 1 }.disabled(batch >= lastBatch)
-        }.padding(8)
+        }.padding(DS.Space.s)
     }
     @ViewBuilder private var footer:some View {
         if kind == "php" {
-            Text("MacPorts ofrece un paquete por rama. Compilar genera un PHP CLI privado y puede tardar varios minutos.").font(.caption).foregroundColor(.secondary)
+            Text("MacPorts ofrece un paquete por rama. Compilar genera un PHP CLI privado y puede tardar varios minutos.").font(DS.TypeStyle.meta).foregroundColor(.secondary)
             HStack {
                 Button("Dependencias para compilar") { tools.install("pkgconfig libxml2 openssl sqlite3 oniguruma6 curl libzip zlib") }
                 Button("Sincronizar MacPorts") { tools.admin("/opt/local/bin/port -N sync","Actualizar el índice de MacPorts") }
                 Button("Verificar PHP") { tools.script("diagnostico","diagnostics.sh",[selection]) }
             }.disabled(busy)
         } else {
-            Text("Elige la versión exacta en cada fila. Las descargas se guardan por separado y se comprueban con npm.").font(.caption).foregroundColor(.secondary)
+            Text("Elige la versión exacta en cada fila. Las descargas se guardan por separado y se comprueban con npm.").font(DS.TypeStyle.meta).foregroundColor(.secondary)
             TextField("Ruta de Node.js",text:$selection)
             HStack {
                 Button("Elegir Node…") {
@@ -247,7 +247,7 @@ struct ReleaseLine:View {
             Spacer()
             actions
         }.padding(.horizontal,9).frame(height:49)
-        .background(Color.primary.opacity(current == nil ? 0.012 : 0.052))
+        .background(current == nil ? DS.inset : DS.hover)
     }
     @State private var choosing = false
     private var versionsMenu:some View {
@@ -255,7 +255,7 @@ struct ReleaseLine:View {
             HStack { Text(selected.version); Spacer(); Image(systemName:"chevron.down") }
         }.frame(width:118).popover(isPresented:$choosing) {
             ScrollView {
-                LazyVStack(alignment:.leading,spacing:4) {
+                LazyVStack(alignment:.leading,spacing:DS.Space.xs) {
                     ForEach(row.items) { item in
                         Button {
                             preferred = item.version
@@ -268,7 +268,7 @@ struct ReleaseLine:View {
                             }.padding(6).contentShape(Rectangle())
                         }.buttonStyle(.plain)
                     }
-                }.padding(8)
+                }.padding(DS.Space.s)
             }.frame(width:180,height:min(310,CGFloat(row.items.count)*34+20))
         }
     }
@@ -278,7 +278,7 @@ struct ReleaseLine:View {
                 Text(installed.version + (selection == installed.path ? " · En uso" : " · Local")).foregroundColor(.green).help(installed.path)
             } else { Text("Sin instalar").foregroundColor(.secondary) }
             if !selected.usable && !selected.reason.isEmpty { Text(selected.reason).foregroundColor(.secondary) }
-        }.font(.caption).lineLimit(1)
+        }.font(DS.TypeStyle.meta).lineLimit(1)
     }
     @ViewBuilder private var actions:some View {
         if selected.usable {

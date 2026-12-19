@@ -239,7 +239,7 @@ struct MailPanel:View {
                 } else {
                     VStack(spacing:10) {
                         Image(systemName:"envelope.open").font(.largeTitle).foregroundColor(.secondary)
-                        Text(store.items.isEmpty ? "Esperando el primer correo" : "Selecciona un correo").font(.headline)
+                        Text(store.items.isEmpty ? "Esperando el primer correo" : "Selecciona un correo").font(DS.TypeStyle.section)
                         Text("SMTP local · 127.0.0.1:1025").foregroundColor(.secondary)
                         Button("Configurar Laravel") { config = true }
                     }.frame(maxWidth:.infinity,maxHeight:.infinity)
@@ -268,17 +268,17 @@ struct MailPanel:View {
             Spacer()
             Toggle("Notificaciones",isOn:Binding(get:{ store.alerts },set:{ store.setAlerts($0) }))
                 .toggleStyle(.switch)
-        }.padding(.horizontal,12).padding(.top,10)
+        }.padding(.horizontal,DS.Space.m).padding(.top,10)
     }
     private var toolbar:some View {
         HStack {
             TextField("Asunto, remitente o destinatario",text:$search).frame(maxWidth:280)
             Toggle("Sin leer",isOn:$unread)
             Spacer()
-            Button { store.reload() } label: { Image(systemName:"arrow.clockwise") }.help("Reindexar bandeja")
+            Button { store.reload() } label: { Image(systemName:"arrow.clockwise") }.buttonStyle(LynkoButton(.icon)).help("Reindexar bandeja")
             Button("Finder") { NSWorkspace.shared.open(inbox) }
             Button("SMTP y Laravel") { config = true }
-        }.padding(12)
+        }.padding(DS.Space.m)
     }
     private var mailbox:some View {
         ScrollView {
@@ -299,7 +299,7 @@ struct MailPanel:View {
                     Divider()
                 }
             }
-        }.frame(width:254).background(Color.primary.opacity(0.025))
+        }.frame(width:254).background(DS.inset)
     }
     private var configuration:String {
         guard let s = site else { return mailConfig }
@@ -307,13 +307,13 @@ struct MailPanel:View {
     }
     private var settingsView:some View {
         VStack(alignment:.leading,spacing:14) {
-            Text("Correo de desarrollo").font(.title2.bold())
+            Text("Correo de desarrollo").font(DS.TypeStyle.page)
             Text("Reemplaza estas claves en tu .env local. Comprueba MAIL_URL y ejecuta php artisan config:clear.")
             if let s = site {
                 Button("Copiar identificador de " + s.name) { copyText("MAIL_EHLO_DOMAIN=" + s.mailDomain) }
                 Text("Conserva tu remitente. Si el SMTP local ya funciona, solo agrega el identificador.")
             }
-            Text(configuration).font(.system(.body,design:.monospaced)).textSelection(.enabled).panel()
+            Text(configuration).font(DS.TypeStyle.code).textSelection(.enabled).panel()
             HStack {
                 Button("Copiar configuración") { copyText(configuration) }
                 Button("Enviar prueba") {
@@ -323,7 +323,7 @@ struct MailPanel:View {
                 Spacer()
                 Button("Listo") { config = false }.keyboardShortcut(.defaultAction)
             }
-        }.padding(24).frame(width:490)
+        }.padding(DS.Space.xl).frame(width:490)
     }
 }
 struct MailRow:View {
@@ -336,14 +336,14 @@ struct MailRow:View {
         Button(action:select) {
             VStack(alignment:.leading,spacing:5) {
                 HStack {
-                    Circle().fill(read ? Color.clear : Color.blue).frame(width:7,height:7)
+                    Circle().fill(read ? Color.clear : DS.accent).frame(width:7,height:7)
                     Text(item.subject).fontWeight(read ? .regular : .semibold).lineLimit(1)
                     Spacer()
                 }
-                Text(project).font(.caption).foregroundColor(.accentColor).lineLimit(1)
+                Text(project).font(DS.TypeStyle.meta).foregroundColor(DS.accent).lineLimit(1)
                 Text(item.sender).lineLimit(1).foregroundColor(.secondary)
-                Text(Date(timeIntervalSince1970:item.time),format:.dateTime.day().month().hour().minute()).font(.caption).foregroundColor(.secondary)
-            }.padding(12).contentShape(Rectangle()).background(Color.blue.opacity(active ? 0.15 : 0))
+                Text(Date(timeIntervalSince1970:item.time),format:.dateTime.day().month().hour().minute()).font(DS.TypeStyle.meta).foregroundColor(.secondary)
+            }.padding(DS.Space.m).contentShape(Rectangle()).background(active ? DS.selection : Color.clear)
         }.buttonStyle(.plain)
     }
 }
@@ -365,7 +365,7 @@ struct Reader:View {
     }
     var body:some View {
         VStack(alignment:.leading,spacing:10) {
-            Text(item.subject).font(.title3.bold()).lineLimit(2).textSelection(.enabled)
+            Text(item.subject).font(DS.TypeStyle.page).lineLimit(2).textSelection(.enabled)
             Text("De  " + item.sender).lineLimit(1).textSelection(.enabled)
             Text("Para  " + item.recipient).foregroundColor(.secondary).lineLimit(1).textSelection(.enabled)
             actions
@@ -374,7 +374,7 @@ struct Reader:View {
             else if !problem.isEmpty { Text(problem).foregroundColor(.orange) }
             else { ProgressView() }
             Spacer(minLength:0)
-        }.padding(16).frame(maxWidth:.infinity,maxHeight:.infinity,alignment:.topLeading)
+        }.padding(DS.Space.l).frame(maxWidth:.infinity,maxHeight:.infinity,alignment:.topLeading)
             .onAppear { load() }
     }
     private var actions:some View {
@@ -398,7 +398,7 @@ struct Reader:View {
             Spacer()
             Button {
                 if confirm("Mover a la papelera",item.subject) { store.trash(item) }
-            } label: { Image(systemName:"trash") }.help("Mover mensaje a la papelera")
+            } label: { Image(systemName:"trash") }.buttonStyle(LynkoButton(.icon)).help("Mover mensaje a la papelera")
         }
     }
     private func contents(_ data:LetterBody) -> some View {
@@ -408,13 +408,13 @@ struct Reader:View {
                 if !data.html.isEmpty { Text("HTML").tag(1) }
                 Text("Cabeceras").tag(2)
             }.labelsHidden().pickerStyle(.segmented)
-            if data.shortened != 0 { Text("Vista abreviada. El archivo original conserva el mensaje completo.").font(.caption) }
+            if data.shortened != 0 { Text("Vista abreviada. El archivo original conserva el mensaje completo.").font(DS.TypeStyle.meta) }
             if tab == 1 {
                 PrivateHTML(html:data.html)
             } else {
                 ScrollView {
                     Text(tab == 2 ? data.headers : data.text)
-                        .font(tab == 2 ? Font.system(.caption,design:.monospaced) : Font.body)
+                        .font(tab == 2 ? DS.TypeStyle.mono : DS.TypeStyle.body)
                         .textSelection(.enabled).frame(maxWidth:.infinity,alignment:.leading)
                 }
             }

@@ -13,7 +13,7 @@ struct StartupPreferences:View {
     @AppStorage("autoSites") private var enabled = true
     var body:some View {
         VStack(alignment:.leading,spacing:10) {
-            Text("Inicio y segundo plano").font(.headline)
+            Text("Inicio y segundo plano").font(DS.TypeStyle.section)
             Toggle("Iniciar sitios al abrir Lynko",isOn:$enabled).toggleStyle(.switch)
             Text("Puedes excluir proyectos en Sitios. Al cerrar la ventana, los servidores siguen activos. Para finalizar, usa Salir de Lynko (⌘Q).")
                 .foregroundColor(.secondary).fixedSize(horizontal:false,vertical:true)
@@ -28,7 +28,7 @@ struct SiteStartupSwitch:View {
     }
     var body:some View {
         Toggle("Iniciar al abrir Lynko",isOn:$included).toggleStyle(.switch)
-            .disabled(!enabled).help(enabled ? "Se aplicará al volver a abrir Lynko" : "Activa el inicio de sitios en General")
+            .disabled(!enabled).help(enabled ? "Se aplicará al volver a abrir Lynko" : "Activa el inicio de sitios en Ajustes")
     }
 }
 struct FailureList:View {
@@ -43,7 +43,7 @@ struct FailureList:View {
                         Spacer()
                         Button("Reintentar") { model.startPHP(site,queue:false) }
                     }
-                    Text(reason).font(.caption).foregroundColor(.secondary)
+                    Text(reason).font(DS.TypeStyle.meta).foregroundColor(.secondary)
                 }
             }
         }
@@ -119,7 +119,10 @@ final class Delegate:NSObject,NSApplicationDelegate,NSMenuDelegate,NSWindowDeleg
         let view = Dashboard(updates:updates,model:model,mailbox:mailbox,page:page)
         let main = NSWindow(contentViewController:NSHostingController(rootView:view))
         main.title = "Lynko"
-        main.styleMask = [.titled,.closable,.miniaturizable,.resizable]
+        main.styleMask = [.titled,.closable,.miniaturizable,.resizable,.fullSizeContentView]
+        main.titlebarAppearsTransparent = true
+        main.titleVisibility = .hidden
+        main.isMovableByWindowBackground = true
         main.isReleasedWhenClosed = false
         main.delegate = self
         main.setContentSize(NSSize(width:1050,height:690))
@@ -293,18 +296,12 @@ final class Delegate:NSObject,NSApplicationDelegate,NSMenuDelegate,NSWindowDeleg
             .isEnabled = !model.running.isEmpty || !model.starting.isEmpty
         add(menu,"Detener todos los servidores…") { [weak self] in
             guard let owner = self else { return }
-            guard confirm("Detener servidores de desarrollo","Se detendrán sitios, colas, procesos de Node, HTTPS, túneles y bases de datos de Lynko. El correo local seguirá activo.") else { return }
-            owner.model.stopPHP()
-            for key in Array(owner.tools.tasks.keys) {
-                if ["https","mysql","postgres","redis"].contains(key) || key.hasPrefix("node-") {
-                    owner.tools.stop(key)
-                }
-            }
+            stopServers(owner.model,owner.tools)
         }
         phpItems(menu)
         menu.addItem(.separator())
         add(menu,"Abrir carpeta de configuración") { NSWorkspace.shared.open(dataDir) }
-        add(menu,"Ajustes…",",") { [weak self] in self?.show(0) }
+        add(menu,"Ajustes…",",") { showPreferences() }
         add(menu,"Buscar actualizaciones…","u") { [weak self] in
             self?.show(14)
             self?.updates.check()
@@ -317,6 +314,37 @@ final class Delegate:NSObject,NSApplicationDelegate,NSMenuDelegate,NSWindowDeleg
 @main struct LynkoApp:App {
     @NSApplicationDelegateAdaptor(Delegate.self) var delegate
     var body:some Scene {
-        Settings { StartupPreferences().padding(22).frame(width:420) }
+        Settings { LynkoSettings() }
+    }
+}
+
+func showPreferences() {
+    NSApp.activate(ignoringOtherApps:true)
+    NSApp.sendAction(Selector(("showPreferencesWindow:")),to:nil,from:nil)
+}
+
+struct LynkoSettings:View {
+    @AppStorage("glass") private var glass = true
+    @Environment(\.accessibilityReduceTransparency) private var reduced
+    var body:some View {
+        VStack(alignment:.leading,spacing:DS.Space.l) {
+            Text("Ajustes").font(DS.TypeStyle.page)
+            StartupPreferences().panel()
+            VStack(alignment:.leading,spacing:DS.Space.s) {
+                Text("Apariencia").font(DS.TypeStyle.section)
+                Toggle("Transparencia en la navegación",isOn:$glass).toggleStyle(.switch).disabled(reduced)
+                if reduced { Text("macOS tiene activada la opción Reducir transparencia.").foregroundColor(.secondary) }
+            }.panel()
+        }.padding(DS.Space.xl).frame(width:460).tint(DS.accent)
+    }
+}
+
+func stopServers(_ model:Model,_ tools:Tools) {
+    guard confirm("Detener servidores de desarrollo","Se detendrán sitios, colas, procesos de Node, HTTPS, túneles y bases de datos de Lynko. El correo local seguirá activo.") else { return }
+    model.stopPHP()
+    for key in Array(tools.tasks.keys) {
+        if ["https","mysql","postgres","redis"].contains(key) || key.hasPrefix("node-") {
+            tools.stop(key)
+        }
     }
 }

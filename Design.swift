@@ -13,42 +13,42 @@ struct Glass: NSViewRepresentable {
     func updateNSView(_ view:NSVisualEffectView,context:Context) {}
 }
 struct Surface:ViewModifier {
+    @Environment(\.accessibilityReduceTransparency) private var solid
     func body(content:Content) -> some View {
-        content.frame(maxWidth:.infinity,alignment:.leading).padding(16)
-            .background(RoundedRectangle(cornerRadius:12,style:.continuous).fill(Color.primary.opacity(0.026)))
-            .overlay(RoundedRectangle(cornerRadius:12,style:.continuous).strokeBorder(Color.primary.opacity(0.12)))
+        let shape = RoundedRectangle(cornerRadius:DS.Radius.l,style:.continuous)
+        let border = LinearGradient(colors:[DS.highlight,DS.hairline],startPoint:.top,endPoint:.bottom)
+        return content.frame(maxWidth:.infinity,alignment:.leading).padding(DS.Space.l)
+            .background(shape.fill(Color(nsColor:.controlBackgroundColor).opacity(solid ? 1 : 0.76))
+                .shadow(color:DS.shadow,radius:6,y:2))
+            .overlay(shape.strokeBorder(border,lineWidth:1))
     }
 }
 extension View {
     func panel() -> some View { modifier(Surface()) }
 }
-struct Tile:View {
-    let symbol:String
-    let tint:Color
-    var body:some View {
-        Image(systemName:symbol).font(.system(size:13,weight:.medium)).foregroundColor(.white)
-            .frame(width:23,height:23)
-            .background(LinearGradient(colors:[tint.opacity(0.76),tint],startPoint:.top,endPoint:.bottom))
-            .clipShape(RoundedRectangle(cornerRadius:6,style:.continuous))
-            .overlay(RoundedRectangle(cornerRadius:6).strokeBorder(Color.white.opacity(0.18)))
-    }
-}
 struct RailItem:View {
     let title:String
     let icon:String
-    let tint:Color
     let selected:Bool
+    let badge:Int
     let action:()->Void
     @State private var hover = false
     var body:some View {
         Button(action:action) {
-            HStack(spacing:10) {
-                Tile(symbol:icon,tint:tint)
-                Text(title).font(.system(size:13,weight:selected ? .semibold : .regular))
-                Spacer()
-            }.padding(.horizontal,8).frame(height:35).contentShape(Rectangle())
-                .foregroundColor(selected ? .white : .primary)
-                .background(RoundedRectangle(cornerRadius:8).fill(selected ? Color.blue : Color.primary.opacity(hover ? 0.07 : 0)))
+            HStack(spacing:DS.Space.s) {
+                Image(systemName:icon).frame(width:22).foregroundColor(selected ? DS.onAccent : .secondary)
+                Text(title).font(DS.TypeStyle.body.weight(selected ? .semibold : .regular))
+                Spacer(minLength:2)
+                if badge > 0 {
+                    Text(String(badge)).font(DS.TypeStyle.meta.bold()).monospacedDigit()
+                        .padding(.horizontal,6).padding(.vertical,2).background(Capsule().fill(selected ? DS.onAccent.opacity(0.18) : DS.selection))
+                }
+            }.padding(.horizontal,DS.Space.s).frame(height:34).contentShape(Rectangle())
+                .foregroundColor(selected ? DS.onAccent : .primary)
+                .background {
+                    if selected { RoundedRectangle(cornerRadius:DS.Radius.m).fill(DS.selected) }
+                    else if hover { RoundedRectangle(cornerRadius:DS.Radius.m).fill(DS.hover) }
+                }
         }.buttonStyle(.plain).onHover { hover = $0 }
     }
 }
@@ -56,11 +56,12 @@ struct Metric:View {
     let title:String
     let value:Int
     let symbol:String
-    let tint:Color
+    let context:String
     var body:some View {
-        VStack(alignment:.leading,spacing:12) {
-            HStack { Tile(symbol:symbol,tint:tint); Text(title).foregroundColor(.secondary) }
-            Text(String(value)).font(.system(size:26,weight:.semibold,design:.rounded))
+        VStack(alignment:.leading,spacing:DS.Space.m) {
+            HStack { Image(systemName:symbol).foregroundColor(DS.accent); Text(title).foregroundColor(.secondary) }
+            Text(String(value)).font(DS.TypeStyle.count).monospacedDigit()
+            Text(context).font(DS.TypeStyle.meta).foregroundColor(.secondary)
         }.panel()
     }
 }
@@ -97,6 +98,8 @@ struct SiteBrowser:View {
     @Environment(\.accessibilityReduceTransparency) private var reduced
     @AppStorage("lastSite") var chosen = ""
     @AppStorage("nodePath") var node = "/opt/local/bin/node"
+    @Namespace private var underline
+    @Environment(\.accessibilityReduceMotion) private var still
     @State private var tab = 0
     @State private var preview = false
     @State private var refreshID = UUID()
@@ -104,48 +107,49 @@ struct SiteBrowser:View {
         model.sites.filter { query.isEmpty || $0.root.localizedCaseInsensitiveContains(query) || $0.host.localizedCaseInsensitiveContains(query) }
             .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }
-    var current:Site? { matches.first { $0.id == chosen } ?? matches.first }
     var body:some View {
-        HStack(spacing:0) {
+        let sites = matches
+        let current = sites.first { $0.id == chosen } ?? sites.first
+        return HStack(spacing:0) {
             VStack(spacing:0) {
                 HStack {
-                    Text("PROYECTOS").font(.caption.bold())
+                    Text("PROYECTOS").font(DS.TypeStyle.meta.bold())
                     Spacer()
-                    Text(String(matches.count)).monospacedDigit()
+                    Text(String(sites.count)).monospacedDigit()
                 }.foregroundColor(.secondary).padding(14)
                 ScrollView {
                     LazyVStack(spacing:3) {
-                        ForEach(matches) { site in
+                        ForEach(sites) { site in
                             Button { chosen = site.id } label: {
-                                HStack(spacing:8) {
-                                    Circle().fill(model.running.contains(site.port) ? Color.green : Color.secondary.opacity(0.45)).frame(width:7,height:7)
-                                    Text(site.name).lineLimit(1).truncationMode(.middle)
+                                HStack(spacing:DS.Space.s) {
+                                    Text(site.name).foregroundColor(current?.id == site.id ? DS.accent : .primary).lineLimit(1).truncationMode(.middle)
                                     Spacer()
-                                }.padding(8).contentShape(Rectangle())
-                                    .background(RoundedRectangle(cornerRadius:6).fill(Color.primary.opacity(current?.id == site.id ? 0.12 : 0)))
+                                    StatusPill(live:model.running.contains(site.port),port:site.port,compact:true)
+                                }.padding(DS.Space.s).contentShape(Rectangle())
+                                    .modifier(HoverRow(selected:current?.id == site.id))
                             }.buttonStyle(.plain).help(site.root)
                         }
                     }.padding(.horizontal,9)
                 }
                 Divider()
-                Button { model.add(php) } label: { Label("Agregar sitio",systemImage:"plus") }.padding(12)
+                Button { model.add(php) } label: { Label("Agregar sitio",systemImage:"plus") }.padding(DS.Space.m)
             }.frame(width:204).background(projectBackground)
             Divider()
             if let s = current {
                 VStack(spacing:0) {
                     HStack(spacing:20) {
                         ForEach(0..<3) { i in
-                            Button { tab = i } label: {
+                            Button { withAnimation(still ? nil : .easeOut(duration:0.18)) { tab = i } } label: {
                                 Text(["General","Información","Herramientas"][i]).fontWeight(tab == i ? .semibold : .regular)
                                     .padding(.vertical,13)
-                                    .overlay(Rectangle().fill(tab == i ? Color.blue : .clear).frame(height:2),alignment:.bottom)
+                                    .overlay(alignment:.bottom) { if tab == i { Capsule().fill(DS.accent).frame(height:2).matchedGeometryEffect(id:"tab",in:underline) } }
                             }.buttonStyle(.plain)
                         }
                         Spacer()
                     }.padding(.horizontal,20)
                     Divider()
                     ScrollView {
-                        VStack(alignment:.leading,spacing:16) {
+                        VStack(alignment:.leading,spacing:DS.Space.l) {
                             summary(s)
                             if tab == 0 { configuration(s) }
                             else if tab == 1 { information(s) }
@@ -154,17 +158,16 @@ struct SiteBrowser:View {
                     }.id(s.id)
                 }.onChange(of:s.id) { _ in preview = false }
             } else {
-                VStack(spacing:12) {
-                    Image(systemName:"folder").font(.largeTitle).foregroundColor(.secondary)
-                    Text(query.isEmpty ? "Agrega tu primer proyecto Laravel" : "Sin resultados").font(.headline)
-                    if query.isEmpty { Text("Selecciona la carpeta que contiene artisan.").foregroundColor(.secondary) }
-                    else { Button("Limpiar búsqueda") { query = "" } }
-                }.frame(maxWidth:.infinity,maxHeight:.infinity)
+                if query.isEmpty { SiteDrop(model:model,php:php).frame(maxWidth:.infinity,maxHeight:.infinity) }
+                else {
+                    VStack { Text("Sin resultados").font(DS.TypeStyle.section); Button("Limpiar búsqueda") { query = "" } }
+                        .frame(maxWidth:.infinity,maxHeight:.infinity)
+                }
             }
         }
     }
     @ViewBuilder var projectBackground:some View {
-        if glass && !reduced { Glass().overlay(Color.blue.opacity(0.035)) }
+        if glass && !reduced { Glass().overlay(DS.wash) }
         else { Color(nsColor:.controlBackgroundColor) }
     }
     private func startLabel(_ site:Site,_ live:Bool) -> String {
@@ -173,14 +176,14 @@ struct SiteBrowser:View {
     }
     func summary(_ s:Site) -> some View {
         let live = model.running.contains(s.port)
-        return VStack(alignment:.leading,spacing:12) {
+        return VStack(alignment:.leading,spacing:DS.Space.m) {
             HStack {
-                VStack(alignment:.leading,spacing:4) {
-                    Text(s.name).font(.title2.bold()).lineLimit(1).truncationMode(.middle)
-                    Text(live ? "En ejecución  ·  \(s.port)" : "Detenido").foregroundColor(live ? .green : .secondary)
+                VStack(alignment:.leading,spacing:DS.Space.xs) {
+                    Text(s.name).font(DS.TypeStyle.page).lineLimit(1).truncationMode(.middle)
+                    StatusPill(live:live,port:s.port)
                 }
                 Spacer()
-                Button(startLabel(s,live)) { model.toggle(s,false) }.buttonStyle(.borderedProminent).disabled(model.starting.contains(s.port))
+                Button(startLabel(s,live)) { model.toggle(s,false) }.buttonStyle(LynkoButton(.primary)).disabled(model.starting.contains(s.port))
                 Menu("Acciones") {
                     Button("Abrir en el navegador") { NSWorkspace.shared.open(URL(string:s.url)!) }.disabled(!live)
                     Button("Copiar URL") { copyText(s.url) }
@@ -198,11 +201,18 @@ struct SiteBrowser:View {
                 HStack {
                     Toggle("Vista previa",isOn:$preview).toggleStyle(.switch).disabled(!live)
                     Spacer()
-                    if live && preview { Button("Recargar") { refreshID = UUID() } }
                     Button("Abrir sitio") { NSWorkspace.shared.open(URL(string:s.url)!) }.disabled(!live)
                 }
                 if live && preview {
-                    LocalPreview(url:URL(string:s.url)!).id(refreshID).frame(height:240).cornerRadius(8)
+                    VStack(spacing:0) {
+                        HStack {
+                            Image(systemName:"globe").foregroundColor(.secondary)
+                            Text(s.url).font(DS.TypeStyle.mono).textSelection(.enabled)
+                            Spacer()
+                            Button { refreshID = UUID() } label: { Image(systemName:"arrow.clockwise") }.buttonStyle(LynkoButton(.icon)).help("Recargar vista previa")
+                        }.padding(DS.Space.s).background(DS.hover)
+                        LocalPreview(url:URL(string:s.url)!).id(refreshID).frame(height:240)
+                    }.cornerRadius(DS.Radius.m).overlay(RoundedRectangle(cornerRadius:DS.Radius.m).strokeBorder(DS.hairline))
                 }
             }
         }.panel()
@@ -230,9 +240,7 @@ struct SiteBrowser:View {
     }
     func configuration(_ s:Site) -> some View {
         VStack(alignment:.leading,spacing:13) {
-            HStack {
-                Text("Versión de PHP")
-                Spacer()
+            Row("Versión de PHP") {
                 Menu(phpLabel(s.php)) {
                     Button("Automático") { change(s,"php") }
                     Divider()
@@ -245,39 +253,68 @@ struct SiteBrowser:View {
             }
             SiteStartupSwitch(site:s).id(s.id)
             if let resolved = model.phpPaths[s.port] {
-                Text(resolved).font(.caption).foregroundColor(.secondary).textSelection(.enabled)
+                Text(resolved).font(DS.TypeStyle.mono).foregroundColor(.secondary).textSelection(.enabled)
             }
-            Divider()
-            HStack { Text("Node.js global"); Spacer(); Button(node) { page = 6 }.buttonStyle(.link).lineLimit(1).truncationMode(.middle) }
-            Divider()
-            HStack { Text("Carpeta"); Spacer(); Button(s.root) { NSWorkspace.shared.open(URL(fileURLWithPath:s.root)) }.buttonStyle(.link).lineLimit(1).truncationMode(.middle).help(s.root) }
-            Divider()
-            HStack { Text("URL local"); Spacer(); Link(s.url,destination:URL(string:s.url)!) }
+            Row("Node.js global") { Button(node) { page = 6 }.buttonStyle(LynkoButton()).font(DS.TypeStyle.mono).lineLimit(1).truncationMode(.middle) }
+            Row("Carpeta") { Button(s.root) { NSWorkspace.shared.open(URL(fileURLWithPath:s.root)) }.buttonStyle(LynkoButton()).font(DS.TypeStyle.mono).lineLimit(1).truncationMode(.middle).help(s.root) }
+            Row("URL local") { Link(s.url,destination:URL(string:s.url)!).font(DS.TypeStyle.mono) }
         }.panel()
     }
     func information(_ s:Site) -> some View {
-        VStack(alignment:.leading,spacing:12) {
-            Text("Entorno del proyecto").font(.headline)
-            Text(s.root).textSelection(.enabled)
-            Text("PHP  ·  " + s.php).textSelection(.enabled)
+        VStack(alignment:.leading,spacing:DS.Space.m) {
+            Text("Entorno del proyecto").font(DS.TypeStyle.section)
+            Row("Carpeta") { Text(s.root).font(DS.TypeStyle.mono).textSelection(.enabled) }
+            Row("PHP") { Text(s.php).font(DS.TypeStyle.mono).textSelection(.enabled) }
             Divider()
             ForEach(["artisan","vendor/autoload.php","public/index.php",".env","package.json"],id:\.self) { file in
                 let ok = fm.fileExists(atPath:s.root + "/" + file)
                 Label(file,systemImage:ok ? "checkmark.circle.fill" : "minus.circle").foregroundColor(ok ? .primary : .secondary)
             }
             Divider()
-            Text("Dominio propuesto").font(.caption).foregroundColor(.secondary)
-            Text(s.secure).textSelection(.enabled)
+            Text("Dominio propuesto").font(DS.TypeStyle.meta).foregroundColor(.secondary)
+            Text(s.secure).font(DS.TypeStyle.code).textSelection(.enabled)
             Button("Gestionar HTTPS") { page = 7 }
         }.panel()
     }
     func utilities(_ s:Site) -> some View {
-        VStack(alignment:.leading,spacing:12) {
+        VStack(alignment:.leading,spacing:DS.Space.m) {
             Button(model.running.contains(s.worker) ? "Detener cola" : "Iniciar cola") { model.toggle(s,true) }
             Divider()
             Button("Abrir en VS Code") { tools.start("open","/usr/bin/open",["-a","Visual Studio Code",s.root]) }
             Button("Abrir Terminal") { tools.start("open","/usr/bin/open",["-a","Terminal",s.root]) }
             Button("Registros de Laravel") { NSWorkspace.shared.open(URL(fileURLWithPath:s.root + "/storage/logs")) }
         }.panel()
+    }
+}
+
+private struct SiteDrop:View {
+    @ObservedObject var model:Model
+    let php:String
+    @State private var targeted = false
+    var body:some View {
+        VStack(spacing:DS.Space.m) {
+            Image(systemName:"folder.badge.plus").font(.largeTitle).foregroundColor(DS.accent)
+            Text("Arrastra un proyecto Laravel aquí").font(DS.TypeStyle.section)
+            Text("Elige la carpeta que contiene artisan.").foregroundColor(.secondary)
+            Button("Seleccionar carpeta…") { model.add(php) }.buttonStyle(LynkoButton(.primary))
+        }.padding(DS.Space.xl).frame(maxWidth:.infinity,minHeight:220)
+            .background(RoundedRectangle(cornerRadius:DS.Radius.l).fill(targeted ? DS.selection : Color.clear))
+            .overlay(RoundedRectangle(cornerRadius:DS.Radius.l).strokeBorder(DS.accent.opacity(targeted ? 1 : 0.5),style:StrokeStyle(lineWidth:1.5,dash:[7,5])))
+            .onDrop(of:["public.file-url"],isTargeted:$targeted) { providers in
+                guard providers.count == 1, let provider = providers.first else {
+                    model.error = "Suelta una sola carpeta por vez."
+                    return false
+                }
+                provider.loadDataRepresentation(forTypeIdentifier:"public.file-url") { data,_ in
+                    DispatchQueue.main.async {
+                        guard let bytes = data, let url = URL(dataRepresentation:bytes,relativeTo:nil), url.isFileURL else {
+                            model.error = "No se pudo leer la carpeta."
+                            return
+                        }
+                        model.add(php,folder:url.resolvingSymlinksInPath().path)
+                    }
+                }
+                return true
+            }.padding(DS.Space.xl)
     }
 }
