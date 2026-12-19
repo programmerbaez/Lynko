@@ -1,0 +1,44 @@
+use strict;
+use warnings;
+use File::Temp qw(tempdir);
+use File::Path qw(make_path);
+use File::Basename qw(dirname);
+use JSON::PP;
+use Test::More;
+my $home=tempdir(CLEANUP=>1);
+$ENV{HOME}=$home;
+$ENV{FARO_INHERITED_PATH}='';
+my $root="$home/Proyectos de Software/SGI Billar";
+make_path($root);
+my $support="$home/Library/Application Support";
+my $herd="$support/Herd/bin/php84";
+my $managed="$support/Faro/Runtimes/php/8.3.12/bin/php";
+my $manual="$home/Mi PHP/php";
+sub make_php {
+    my ($name,$exit)=@_;
+    make_path(dirname($name));
+    open my $f,'>',$name or die $!;
+    print $f "#!/bin/sh\n[ \"\$1\" = '-r' ] || exit 90\nexit $exit\n";
+    close $f;
+    chmod 0755,$name;
+}
+sub resolve {
+    my ($site,$global,$path,$mode)=@_;
+    open my $f,'-|',$^X,'Resources/resolve-php.pl',$mode//'resolve',$site,$global,$path//$root or die $!;
+    local $/; return decode_json(<$f>);
+}
+make_php($herd,0);
+is(resolve('php','php')->{path},$herd,'Herd versionado y ruta con espacios');
+make_php($managed,0);
+is(resolve('php','php')->{path},$managed,'PHP privado de Faro');
+make_php($manual,0);
+is(resolve('php',$manual)->{path},$manual,'el sitio anterior hereda la preferencia global');
+is(resolve($herd,$manual)->{path},$herd,'se conserva PHP fijado por sitio');
+is(resolve('php84','php')->{path},$herd,'nombre versionado');
+make_php($manual,1);
+is(resolve('php',$manual)->{path},$managed,'alternativa en modo automatico');
+is(resolve($manual,'php')->{path},'','no cambia silenciosamente la version fijada');
+is(resolve('php','php',"$root/no-existe")->{path},'','directorio ausente');
+my $list=resolve('php','php',$root,'list');
+ok((grep {$_ eq $herd} @$list),'Herd en selector');
+done_testing();

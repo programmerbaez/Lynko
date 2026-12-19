@@ -1,12 +1,18 @@
-# Faro 0.6.0 para macOS
+# Faro 0.6.1 para macOS
 
 Aplicación independiente para desarrollo local con Laravel. Rust gestiona PHP, SMTP y el protocolo DBGp. SwiftUI presenta el panel y controla las herramientas externas. Se incluyen el código y la biblioteca Intel comprimida en `Intel/libfaro.a.gz`. Al ejecutar `bash Compilar.command` se descomprime y se comprueba su SHA-256 automáticamente. No se distribuyen binarios de Herd.
 
+## Selección de PHP
+
+Los sitios guardados con el nombre genérico php entran en modo Automático. Faro prueba primero tu selección global y busca PHP CLI en sus instalaciones privadas, Herd, MacPorts y las demás rutas conocidas. La comprobación se hace en segundo plano. No hace falta desvincular el proyecto. Si una ruta fijada dejó de funcionar, selecciona Sitios → General → Versión de PHP → Automático o elige el ejecutable correcto. Después de iniciar verás la ruta utilizada.
+
+Para comprobar el detector con ejecutables simulados usa `perl tests/php-resolver.pl`.
+
 ## Actualizaciones desde GitHub
 
-La primera instalación de 0.6.0 requiere ejecutar `bash Compilar.command` una vez. Cierra la versión anterior antes de compilar. El panel Actualizaciones consulta https://api.github.com/repos/programmerbaez/Faro/releases/latest sin token. El botón Buscar ahora funciona bajo demanda. La consulta diaria es opcional y solo se realiza mientras Faro está abierto. La descarga e instalación requieren tu intervención.
+La primera instalación de 0.6.1 requiere ejecutar `bash Compilar.command` una vez. Cierra la versión anterior antes de compilar. El panel Actualizaciones consulta https://api.github.com/repos/programmerbaez/Faro/releases/latest sin token. El botón Buscar ahora funciona bajo demanda. La consulta diaria es opcional y solo se realiza mientras Faro está abierto. La descarga e instalación requieren tu intervención.
 
-Faro comprueba etiquetas estables con tres números, por ejemplo v0.6.1. Los commits a main, los borradores, las versiones preliminares y los ZIP de código fuente que genera GitHub no se instalan. Si no hay publicaciones, Faro lo indica. Cuando hay una versión superior, muestra las notas y el enlace. Selecciona Descargar y luego Instalar y reiniciar tras detener sitios, colas y servicios.
+Faro comprueba etiquetas estables con tres números, por ejemplo v0.6.2. Los commits a main, los borradores, las versiones preliminares y los ZIP de código fuente que genera GitHub no se instalan. Si no hay publicaciones, Faro lo indica. Cuando hay una versión superior, muestra las notas y el enlace. Selecciona Descargar y luego Instalar y reiniciar tras detener sitios, colas y servicios.
 
 El actualizador exige un ZIP de hasta 256 MiB del mismo repositorio, con el SHA-256 que informa GitHub. Revisa el identificador de aplicación, la arquitectura, la versión, el mínimo de macOS y la firma local. La firma ad hoc no autentica al responsable del proyecto. El SHA-256 procede del mismo servicio que aloja el archivo. Instala solo si confías en quien controla las publicaciones. No se omiten los controles de macOS.
 
@@ -14,10 +20,10 @@ El reemplazo usa permisos de usuario. Si la carpeta no admite escritura, se pued
 
 ### Preparar una publicación en tu Mac
 
-1. Para una futura actualización cambia CFBundleShortVersionString en Info.plist, por ejemplo a 0.6.1, e incrementa CFBundleVersion. El número de la biblioteca Rust es independiente.
+1. Para una futura actualización cambia CFBundleShortVersionString en Info.plist, por ejemplo a 0.6.2, e incrementa CFBundleVersion. El número de la biblioteca Rust es independiente.
 2. Ejecuta `bash Empaquetar.command` desde la carpeta del proyecto. Genera el ZIP de Faro.app y su archivo .sha256 en dist. No envía archivos a GitHub.
-3. En un repositorio con al menos un commit crea una publicación estable en https://github.com/programmerbaez/Faro/releases/new con la etiqueta v0.6.1. Adjunta el archivo exacto Faro-0.6.1-macOS-x86_64.zip para Intel. Para Apple Silicon genera y adjunta Faro-0.6.1-macOS-arm64.zip en un Mac de esa arquitectura. También se acepta un binario universal empaquetado con el sufijo universal. El .sha256 es para comprobación manual. Faro usa digest de la API. Marca la publicación como la más reciente.
-4. Desde Faro 0.6.0 pulsa Buscar ahora. La prueba local `perl tests/updates.pl` cubre la selección de paquetes sin publicar nada. El reemplazo y la apertura en Monterey requieren una prueba en macOS.
+3. En un repositorio con al menos un commit crea una publicación estable en https://github.com/programmerbaez/Faro/releases/new con la etiqueta v0.6.2. Adjunta el archivo exacto Faro-0.6.2-macOS-x86_64.zip para Intel. Para Apple Silicon genera y adjunta Faro-0.6.2-macOS-arm64.zip en un Mac de esa arquitectura. También se acepta un binario universal empaquetado con el sufijo universal. El .sha256 es para comprobación manual. Faro usa digest de la API. Marca la publicación como la más reciente.
+4. Desde Faro 0.6.1 pulsa Buscar ahora. La prueba local `perl tests/updates.pl` cubre la selección de paquetes sin publicar nada. El reemplazo y la apertura en Monterey requieren una prueba en macOS.
 
 ## Cambios en 0.5.0
 

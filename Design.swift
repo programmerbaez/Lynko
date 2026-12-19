@@ -167,6 +167,10 @@ struct SiteBrowser:View {
         if glass && !reduced { Glass().overlay(Color.blue.opacity(0.035)) }
         else { Color(nsColor:.controlBackgroundColor) }
     }
+    private func startLabel(_ site:Site,_ live:Bool) -> String {
+        if model.starting.contains(site.port) { return "Buscando PHP…" }
+        return live ? "Detener" : "Iniciar"
+    }
     func summary(_ s:Site) -> some View {
         let live = model.running.contains(s.port)
         return VStack(alignment:.leading,spacing:12) {
@@ -176,7 +180,7 @@ struct SiteBrowser:View {
                     Text(live ? "En ejecución  ·  \(s.port)" : "Detenido").foregroundColor(live ? .green : .secondary)
                 }
                 Spacer()
-                Button(live ? "Detener" : "Iniciar") { model.toggle(s,false) }.buttonStyle(.borderedProminent)
+                Button(startLabel(s,live)) { model.toggle(s,false) }.buttonStyle(.borderedProminent).disabled(model.starting.contains(s.port))
                 Menu("Acciones") {
                     Button("Abrir en el navegador") { NSWorkspace.shared.open(URL(string:s.url)!) }.disabled(!live)
                     Button("Copiar URL") { copyText(s.url) }
@@ -205,27 +209,15 @@ struct SiteBrowser:View {
     }
     func change(_ s:Site,_ path:String) {
         var sites = model.sites
-        if let i = sites.firstIndex(where:{ $0.id == s.id }) { sites[i].php = path; model.save(sites) }
+        if let i = sites.firstIndex(where:{ $0.id == s.id }) { sites[i].php = path; model.error = ""; model.save(sites) }
     }
-    private var phpExecutables:[String] {
-        var result = [String]()
-        if php.hasPrefix("/") && fm.isExecutableFile(atPath:php) { result.append(php) }
-        let folder = local("Runtimes/php")
-        let entries = (try? fm.contentsOfDirectory(atPath:folder.path)) ?? []
-        for version in entries.sorted(by:{ $0.compare($1,options:.numeric) == .orderedDescending }) {
-            guard version.range(of:"^[0-9]+[.][0-9]+[.][0-9]+$",options:.regularExpression) != nil else { continue }
-            let path = folder.appendingPathComponent(version + "/bin/php").path
-            if fm.isExecutableFile(atPath:path) && !result.contains(path) { result.append(path) }
-        }
-        let files = (try? fm.contentsOfDirectory(atPath:"/opt/local/bin")) ?? []
-        for name in files.sorted().reversed() {
-            guard name.range(of:"^php[0-9]{2,3}$",options:.regularExpression) != nil else { continue }
-            let path = "/opt/local/bin/" + name
-            if fm.isExecutableFile(atPath:path) && !result.contains(path) { result.append(path) }
-        }
-        return result
+    @State private var phpExecutables:[String] = []
+    private func findPHP() {
+        PHPResolver.list(php) { paths in phpExecutables = paths }
     }
     private func phpLabel(_ path:String) -> String {
+        if path == "php" || path.isEmpty { return "Automático" }
+        if path.contains("/Herd/bin/") { return "Herd · " + URL(fileURLWithPath:path).lastPathComponent }
         if path.hasPrefix(local("Runtimes/php").path + "/") {
             let version = URL(fileURLWithPath:path).deletingLastPathComponent().deletingLastPathComponent().lastPathComponent
             return "PHP " + version
@@ -238,11 +230,17 @@ struct SiteBrowser:View {
                 Text("Versión de PHP")
                 Spacer()
                 Menu(phpLabel(s.php)) {
+                    Button("Automático") { change(s,"php") }
+                    Divider()
                     ForEach(phpExecutables,id:\.self) { path in
-                        Button(phpLabel(path)) { change(s,path) }
+                        Button(phpLabel(path)) { change(s,path) }.help(path)
                     }
+                    Button("Volver a buscar PHP") { findPHP() }
                     Button("Elegir ejecutable…") { if let path = choose(false) { change(s,path) } }
-                }.fixedSize().disabled(model.running.contains(s.port) || model.running.contains(s.worker)).help(s.php)
+                }.fixedSize().disabled(model.running.contains(s.port) || model.running.contains(s.worker)).help(s.php).onAppear { findPHP() }
+            }
+            if let resolved = model.phpPaths[s.port] {
+                Text(resolved).font(.caption).foregroundColor(.secondary).textSelection(.enabled)
             }
             Divider()
             HStack { Text("Node.js global"); Spacer(); Button(node) { page = 6 }.buttonStyle(.link).lineLimit(1).truncationMode(.middle) }

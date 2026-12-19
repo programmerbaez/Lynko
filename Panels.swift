@@ -210,9 +210,9 @@ struct ExtraPanels: View {
                     ForEach(["Visual Studio Code","Terminal","PhpStorm"],id:\.self) { app in
                         Button(app) { tools.start("open","/usr/bin/open",["-a",app,s.root]) }
                     }
-                    Button("Rutas") { tools.start("artisan","/usr/bin/env",[s.php,"artisan","route:list"],s.root) }
+                    Button("Rutas") { model.artisan(s,"route:list") }
                 }
-                Button("Limpiar configuración Laravel") { tools.start("artisan","/usr/bin/env",[s.php,"artisan","config:clear"],s.root) }
+                Button("Limpiar configuración Laravel") { model.artisan(s,"config:clear") }
             }
         }
     }

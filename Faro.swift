@@ -43,12 +43,15 @@ struct Site: Codable, Identifiable {
 }
 final class Model: ObservableObject {
     @Published var sites = [Site]()
+    @Published var starting = Set<UInt16>()
+    @Published var phpPaths = [UInt16:String]()
     @Published var running = Set<UInt16>()
     @Published var error = ""
     @Published var smtp = ""
     var writable = true
     init() {
         umask(0o077)
+        _ = PHPResolver.inherited
         setenv("PATH",toolPath,1)
         smtp = message(mail_start(inbox.path,1025))
         if fm.fileExists(atPath: settings.path) {
@@ -77,12 +80,12 @@ final class Model: ObservableObject {
                 else if running.contains(p) { if p == s.port { Tools.shared.stop("tunnel-\(p)") }; error = s.name + " se detuvo. Consulta el registro." }
             }
         }
-        if active != running { running = active }
+        if active != running { running = active; phpPaths = phpPaths.filter { active.contains($0.key) } }
     }
     func toggle(_ site: Site, _ queue: Bool) {
         let p = queue ? site.worker : site.port
         if running.contains(p) { if !queue { Tools.shared.stop("tunnel-\(p)") }; _ = job_state(p,true); running.remove(p) }
-        else { error = message(run_job(site.root,site.php,site.log,p,site.mode + (queue ? 1 : 0),resources.path)) }
+        else { startPHP(site,queue:queue); return }
         refresh()
     }
 }
@@ -221,9 +224,11 @@ struct Dashboard: View {
                 Divider()
                 Button("Detener todos los procesos PHP") {
                     for s in model.sites { tools.stop("tunnel-\(s.port)") }
+                    model.starting.removeAll()
                     shutdown_jobs()
                     model.running.removeAll()
-                }.disabled(model.running.isEmpty)
+                    model.phpPaths.removeAll()
+                }.disabled(model.running.isEmpty && model.starting.isEmpty)
             }.panel()
             VStack(alignment:.leading,spacing:12) {
                 Text("Apariencia").font(.headline)
@@ -259,10 +264,10 @@ struct Dashboard: View {
             Text("Ejecutable para nuevos sitios")
             TextField("Ruta de PHP",text:$php)
             Button("Seleccionar PHP…") { if let path = choose(false) { php = path } }
-            Text("Puedes asignar otra versión a cada sitio detenido. Si usas Herd, selecciona el binario de la versión instalada.")
+            Text("Los sitios en Automático utilizan esta preferencia. Si escribes php, Faro buscará una instalación local al iniciar.")
             }.panel()
         case 6...12: extra
-        case 14: UpdatesPanel(center:updates,activeJobs:!model.running.isEmpty || !tools.tasks.isEmpty)
+        case 14: UpdatesPanel(center:updates,activeJobs:!model.running.isEmpty || !model.starting.isEmpty || !tools.tasks.isEmpty)
         default:
             Text("Faro " + (Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? "") + " · Rust y SwiftUI")
             Button("Buscar actualizaciones") { page = 14; updates.check() }
