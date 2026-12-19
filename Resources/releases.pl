@@ -3,8 +3,8 @@ use warnings;
 use utf8;
 use JSON::PP;
 use File::Temp qw(tempfile);
-my $api='https://api.github.com/repositories/1502829443';
-my $repo='https://github.com/programmerbaez/Faro';
+my $api='https://api.github.com/repos/programmerbaez/Lynko';
+my $repo='https://github.com/programmerbaez/Lynko';
 my ($installed,$arch,$fixture)=@ARGV;
 my $json=JSON::PP->new->utf8;
 binmode STDOUT,':raw';
@@ -23,7 +23,7 @@ sub request {
     my ($path)=@_;
     my ($fh,$file)=tempfile(UNLINK=>1);
     close $fh;
-    open(my $stream,'-|','/usr/bin/curl','-q','--proto','=https','-sS','--connect-timeout','8','--max-time','25','--max-filesize','4194304','-A',"Lynko/$installed",'-H','Accept: application/vnd.github+json','-o',$file,'-w','%{http_code}',"$api$path") or die "$!";
+    open(my $stream,'-|','/usr/bin/curl','-q','--location','--max-redirs','5','--proto-redir','=https','--proto','=https','-s','--connect-timeout','8','--max-time','25','--max-filesize','4194304','-A',"Lynko/$installed",'-H','Accept: application/vnd.github+json','-o',$file,'-w','%{http_code}',"$api$path") or die "$!";
     local $/;
     my $code=<$stream>;
     close $stream or answer('error','Sin conexión con GitHub. Inténtalo de nuevo.');
@@ -47,9 +47,6 @@ answer('empty','Sin versiones estables publicadas.') if $r->{draft} || $r->{prer
 answer('error','La etiqueta de GitHub debe tener el formato v1.2.3.') unless $tag =~ /^v?([0-9]{1,6}\.[0-9]{1,6}\.[0-9]{1,6})\z/;
 my $version=$1;
 answer('current','Tienes la versión estable más reciente o una posterior.') unless newer($version,$installed);
-if (($r->{html_url}//"") eq "https://github.com/programmerbaez/Lynko/releases/tag/$tag") {
-    $repo="https://github.com/programmerbaez/Lynko";
-}
 my %details=(version=>$version,notes=>substr($r->{body}//'',0,6000),link=>"$repo/releases/tag/$tag");
 for my $platform ($arch,'universal') {
     my $name="Lynko-$version-macOS-$platform.zip";

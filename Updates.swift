@@ -1,7 +1,7 @@
 import SwiftUI
 import AppKit
 
-private let releasesURL = URL(string:"https://github.com/programmerbaez/Faro/releases")!
+private let releasesURL = URL(string:"https://github.com/programmerbaez/Lynko/releases")!
 private let appVersion = Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? "0.0.0"
 #if arch(arm64)
 private let updateArch = "arm64"

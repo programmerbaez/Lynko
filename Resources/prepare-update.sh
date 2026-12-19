@@ -13,9 +13,7 @@ stage=$6
 valid=no
 for prefix in v ''; do
   for target in "$arch" universal; do
-    for repo in Faro Lynko; do
-      if [[ "$url" == "https://github.com/programmerbaez/$repo/releases/download/$prefix$version/Lynko-$version-macOS-$target.zip" ]]; then valid=yes; fi
-    done
+    if [[ "$url" == "https://github.com/programmerbaez/Lynko/releases/download/$prefix$version/Lynko-$version-macOS-$target.zip" ]]; then valid=yes; fi
   done
 done
 [[ "$valid" == yes && "$stage" == /* && -d "$stage" ]] || exit 64
