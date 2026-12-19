@@ -29,4 +29,8 @@ is(check('0.6.0','v0.7.0','x86_64',{},{browser_download_url=>'https://example.or
 is(check('0.6.0','v0.7.0-dev','x86_64',{},{})->{state},'error','bad tag');
 is(check("0.8.0","v0.9.1","x86_64",{html_url=>"https://github.com/programmerbaez/Lynko/releases/tag/v0.9.1"},{browser_download_url=>"https://github.com/programmerbaez/Lynko/releases/download/v0.9.1/Lynko-0.9.1-macOS-x86_64.zip"})->{state},"ready","renamed repo");
 is(check("0.8.0","v0.9.1","x86_64",{},{browser_download_url=>"https://github.com/programmerbaez/Faro/releases/download/v0.9.1/Lynko-0.9.1-macOS-x86_64.zip"})->{state},"missing","reject obsolete download origin");
+my $stable=check('0.9.2','v1.0.0','x86_64',{},{});
+is($stable->{state},'ready','upgrade from 0.9.2 to 1.0.0');
+is($stable->{url},'https://github.com/programmerbaez/Lynko/releases/download/v1.0.0/Lynko-1.0.0-macOS-x86_64.zip','Intel release URL');
+is(check('1.0.0','v1.0.0','x86_64',{},{})->{state},'current','no reinstall of 1.0.0');
 done_testing();

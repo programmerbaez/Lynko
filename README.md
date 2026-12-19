@@ -1,6 +1,6 @@
 <img src="Resources/LynkoMark.png" width="100" alt="Lynko">
 
-# Lynko 0.9.2 para macOS
+# Lynko 1.0.0 para macOS
 
 **Local development, simplified.**
 
@@ -13,7 +13,7 @@ Aplicación independiente para desarrollo local con Laravel. Rust gestiona PHP, 
 El icono monocromático del gato aparece en la barra superior de macOS. Cerrar la ventana con el botón rojo conserva la aplicación y los sitios. Para volver, haz clic en el Dock o elige Abrir Lynko en el menú superior. Usa Salir de Lynko o ⌘Q antes de recompilar.
 
 - Al abrir Lynko se inician los servidores PHP de los proyectos registrados. Los proyectos que agregues también se inician al guardarlos. Solo registra proyectos de confianza. Los sitios escuchan en 127.0.0.1 y conservan sus puertos.
-- En General puedes desactivar el inicio automático. En Sitios → General puedes excluir proyectos individuales. Detener un sitio lo mantiene apagado durante la sesión. Volver a mostrar la ventana no reinicia proyectos detenidos.
+- En Ajustes (⌘,) puedes desactivar el inicio automático. En Sitios → General puedes excluir proyectos individuales. Detener un sitio lo mantiene apagado durante la sesión. Volver a mostrar la ventana no reinicia proyectos detenidos.
 - Si un sitio falla, los demás continúan. General muestra los fallos y permite reintentar. Las comprobaciones de PHP se limitan a tres simultáneas.
 - El menú muestra los sitios activos, sus registros, el estado de los servicios gestionados por Lynko y el selector PHP. Cambiar el PHP predeterminado se aplica a sitios nuevos o en modo automático en su siguiente arranque.
 - El correo local sigue activo en segundo plano. Las colas, Node, las bases de datos, HTTPS y los túneles públicos solo se inician manualmente. Detener todos los servidores también interrumpe los procesos Node iniciados por Lynko. El inicio de Lynko al iniciar sesión en macOS no se modifica.
@@ -28,9 +28,9 @@ Para comprobar el detector con ejecutables simulados usa `perl tests/php-resolve
 
 ## Actualizaciones desde GitHub
 
-La primera instalación de 0.9.2 requiere ejecutar `bash Compilar.command` una vez. Cierra la versión anterior antes de compilar. El panel Actualizaciones consulta https://api.github.com/repos/programmerbaez/Lynko/releases/latest sin token y sigue hasta cinco redirecciones HTTPS. El botón Buscar ahora funciona bajo demanda. La consulta diaria es opcional y solo se realiza mientras Lynko está abierto. La descarga e instalación requieren tu intervención.
+La primera instalación desde el código fuente de 1.0.0 requiere ejecutar `bash Compilar.command` una vez. Cierra la versión anterior antes de compilar. El panel Actualizaciones consulta https://api.github.com/repos/programmerbaez/Lynko/releases/latest sin token y sigue hasta cinco redirecciones HTTPS. El botón Buscar ahora funciona bajo demanda. La consulta diaria es opcional y solo se realiza mientras Lynko está abierto. La descarga e instalación requieren tu intervención.
 
-Lynko comprueba etiquetas estables con tres números, por ejemplo v0.9.3. Los commits a main, los borradores, las versiones preliminares y los ZIP de código fuente que genera GitHub no se instalan. Si no hay publicaciones, Lynko lo indica. Cuando hay una versión superior, muestra las notas y el enlace. Selecciona Descargar y luego Instalar y reiniciar para confirmar. Lynko detiene los sitios, las colas y los servicios que gestiona. Si una instalación o inicialización sigue en curso después de 60 segundos o un proceso tarda más de 30 segundos en cerrar, conserva la descarga y permite reintentar.
+Lynko comprueba etiquetas estables con tres números, por ejemplo v1.0.0. Los commits a main, los borradores, las versiones preliminares y los ZIP de código fuente que genera GitHub no se instalan. Si no hay publicaciones, Lynko lo indica. Cuando hay una versión superior, muestra las notas y el enlace. Selecciona Descargar y luego Instalar y reiniciar para confirmar. Lynko detiene los sitios, las colas y los servicios que gestiona. Si una instalación o inicialización sigue en curso después de 60 segundos o un proceso tarda más de 30 segundos en cerrar, conserva la descarga y permite reintentar.
 
 El actualizador exige un ZIP de hasta 256 MiB del mismo repositorio, con el SHA-256 que informa GitHub. Revisa el identificador de aplicación, la arquitectura, la versión, el mínimo de macOS y la firma local. La firma ad hoc no autentica al responsable del proyecto. El SHA-256 procede del mismo servicio que aloja el archivo. Instala solo si confías en quien controla las publicaciones. No se omiten los controles de macOS.
 
@@ -38,9 +38,9 @@ El reemplazo usa permisos de usuario. Si la carpeta no admite escritura, se pued
 
 ### Preparar una publicación en tu Mac
 
-1. Para una futura actualización cambia CFBundleShortVersionString en Info.plist, por ejemplo a 0.9.3, e incrementa CFBundleVersion. El número de la biblioteca Rust es independiente.
+1. Para la versión 1.0.0, comprueba que Info.plist indica 1.0.0 en CFBundleShortVersionString y 15 en CFBundleVersion. El número de la biblioteca Rust es independiente.
 2. Ejecuta `bash Empaquetar.command` desde la carpeta del proyecto. Genera el ZIP de Lynko.app y su archivo .sha256 en dist. No envía archivos a GitHub.
-3. En un repositorio con al menos un commit crea una publicación estable en https://github.com/programmerbaez/Lynko/releases/new con la etiqueta v0.9.3. Adjunta el archivo exacto Lynko-0.9.3-macOS-x86_64.zip para Intel. Para Apple Silicon genera y adjunta Lynko-0.9.3-macOS-arm64.zip en un Mac de esa arquitectura. También se acepta un binario universal empaquetado con el sufijo universal. El .sha256 es para comprobación manual. Lynko usa digest de la API. Marca la publicación como la más reciente.
+3. En un repositorio con al menos un commit crea una publicación estable en https://github.com/programmerbaez/Lynko/releases/new con la etiqueta v1.0.0. Adjunta el archivo exacto Lynko-1.0.0-macOS-x86_64.zip para Intel. Para Apple Silicon genera y adjunta Lynko-1.0.0-macOS-arm64.zip en un Mac de esa arquitectura. También se acepta un binario universal empaquetado con el sufijo universal. El .sha256 es para comprobación manual. Lynko usa digest de la API. Marca la publicación como la más reciente.
 4. Desde Lynko 0.9.2 pulsa Buscar ahora. La prueba local `perl tests/updates.pl` cubre la selección de paquetes sin publicar nada. El reemplazo y la apertura en Monterey requieren una prueba en macOS.
 
 ## Cambios en 0.5.0
@@ -61,11 +61,14 @@ El reemplazo usa permisos de usuario. Si la carpeta no admite escritura, se pued
 5. Pulsa Usar para seleccionar un ejecutable local. Node.js se aplica a las próximas tareas de Lynko. El PHP global se aplica a sitios nuevos. Para cambiar uno existente detén PHP y la cola, abre Sitios y elige su ejecutable. Los directorios privados están en ~/Library/Application Support/Faro/Runtimes. Lynko no edita tu perfil de Terminal. Las versiones antiguas pueden tener vulnerabilidades conocidas.
 6. La prueba sin red se ejecuta con `bash tests/catalog.sh`. Comprueba clasificación, filtros, detección y rutas con espacios. Durante el desarrollo se consultaron ambos índices y se descargó y verificó el archivo oficial de Node 22.14.0 Intel. El enlace SwiftUI y las instalaciones en Monterey quedan pendientes de prueba en un Mac.
 
-## Nueva interfaz
+## Interfaz de Lynko 1.0.0
 
 Cierra Lynko y extrae el ZIP en una carpeta nueva. Conserva la carpeta de datos existente. La app usa el mismo identificador y la misma estructura de sitios que la 0.2.0. El núcleo Rust continúa en 0.2.0.
 
-- General muestra la actividad local. El control de transparencia afecta a la barra lateral y a la lista de proyectos. Si macOS reduce las transparencias, Lynko deja las superficies opacas.
+- Abre la paleta con ⌘K para buscar secciones, proyectos o acciones. Usa las flechas para seleccionar, Intro para ejecutar y Esc para cerrar.
+- General muestra los sitios activos, los procesos PHP y los mensajes sin leer. En Ajustes (⌘,) puedes configurar el inicio automático y la apariencia. El control de transparencia afecta a la barra lateral y a la lista de proyectos. Si macOS reduce las transparencias, Lynko deja las superficies opacas.
+- Cuando la lista está vacía, arrastra una carpeta Laravel que contenga `artisan` o usa ⌘N.
+- La consola distingue errores y avisos por color y permite copiar la salida. Los avisos informativos desaparecen automáticamente.
 - Sitios filtra por nombre, carpeta o dominio. General incluye controles de PHP y una vista previa WebKit opcional. La vista carga la URL HTTP local en una sesión temporal y bloquea la navegación a otros orígenes. La página puede solicitar recursos externos. Si el proyecto redirige al dominio .test o requiere una sesión del navegador, usa Abrir sitio. En Información puedes revisar los archivos del proyecto sin abrir su contenido. Herramientas reúne cola, editor, terminal y registros.
 - PHP y Node.js muestran los ejecutables detectados. El catálogo consulta --version en rutas conocidas. Usa solo ejecutables de confianza. Node.js reconoce también ~/.nvm/versions/node. La selección de Node es global y la de PHP puede cambiar por sitio.
 - La vista previa se desactiva al cambiar de sitio. El historial de correos, la configuración y los datos de los servicios se conservan al actualizar.
