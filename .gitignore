@@ -1,0 +1,5 @@
+.DS_Store
+target/
+dist/
+Compilacion.log
+Diagnostico.txt
