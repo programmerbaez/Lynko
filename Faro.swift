@@ -89,6 +89,19 @@ final class Model: ObservableObject {
         refresh()
     }
 }
+private struct FaroLogo: View {
+    let size: CGFloat
+    private static let icon = NSImage(contentsOf: resources.appendingPathComponent("Faro.icns"))
+    var body: some View {
+        Image(nsImage: Self.icon ?? NSApplication.shared.applicationIconImage)
+            .resizable()
+            .interpolation(.high)
+            .scaledToFit()
+            .frame(width: size, height: size)
+            .accessibilityHidden(true)
+    }
+}
+
 struct Dashboard: View {
     @StateObject private var updates = UpdateCenter()
     @StateObject var model = Model()
@@ -143,7 +156,7 @@ struct Dashboard: View {
     var navigation:some View {
         VStack(spacing:0) {
             HStack(spacing:9) {
-                Image(systemName:"sun.max.fill").foregroundColor(.orange).font(.title2)
+                FaroLogo(size:36)
                 Text("Faro").font(.title2.bold())
                 Spacer()
             }.padding(.horizontal,18).frame(height:58)
@@ -269,6 +282,7 @@ struct Dashboard: View {
         case 6...12: extra
         case 14: UpdatesPanel(center:updates,activeJobs:!model.running.isEmpty || !model.starting.isEmpty || !tools.tasks.isEmpty)
         default:
+            FaroLogo(size:112)
             Text("Faro " + (Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? "") + " · Rust y SwiftUI")
             Button("Buscar actualizaciones") { page = 14; updates.check() }
             Text("Aplicación independiente para desarrollo local en macOS Monterey 12.7.6 o posterior.")
