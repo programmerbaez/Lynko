@@ -203,7 +203,7 @@ struct ExtraPanels: View {
     var integrations:some View {
         VStack(alignment:.leading,spacing:12) {
             Button("Diagnóstico del entorno") { tools.script("diagnostico","diagnostics.sh",[php]) }
-            Button("Abrir datos de Faro") { NSWorkspace.shared.open(dataDir) }
+            Button("Abrir datos de Lynko") { NSWorkspace.shared.open(dataDir) }
             ForEach(model.sites) { s in
                 Text(s.name).font(.headline)
                 HStack {
@@ -218,7 +218,7 @@ struct ExtraPanels: View {
     }
     var shortcuts:some View {
         VStack(alignment:.leading,spacing:14) {
-            Text("Atajos dentro de Faro").font(.headline)
+            Text("Atajos dentro de Lynko").font(.headline)
             Text("⌘N   Agregar sitio\n⌘1   General\n⌘2   Sitios\n⌘3   PHP\n⌘4   Servicios\n⌘5   Correo\n⌘6   Registros\n⌘7   Node\n⌘8   Dominios\n⌘9   Expose\n⇧⌘D   Depurador\n⇧⌘M   Dumps\n⇧⌘I   Integraciones").lineSpacing(8)
         }
     }

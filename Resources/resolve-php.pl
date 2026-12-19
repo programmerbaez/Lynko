@@ -64,7 +64,7 @@ if ($mode eq 'list') {
 die 'Modo inválido' unless $mode eq 'resolve';
 if (defined $root && length $root) {
     emit('','No se encontró la carpeta del sitio. Revisa su ubicación en Finder.') unless -d $root;
-    chdir $root or emit('','Faro no tiene acceso a la carpeta del sitio.');
+    chdir $root or emit('','Lynko no tiene acceso a la carpeta del sitio.');
 }
 sub works {
     my $path=shift;

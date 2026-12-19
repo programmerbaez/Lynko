@@ -46,7 +46,7 @@ fn session(mut s: TcpStream, folder: &Path) -> io::Result<()> {
     s.set_read_timeout(Some(Duration::from_secs(45)))?;
     s.set_write_timeout(Some(Duration::from_secs(10)))?;
     let mut r = BufReader::new(s.try_clone()?);
-    s.write_all(b"220 Faro SMTP\r\n")?;
+    s.write_all(b"220 Lynko SMTP\r\n")?;
     let mut tag = String::new();
     let (mut from, mut to) = (false, false);
     loop {
@@ -76,7 +76,7 @@ fn session(mut s: TcpStream, folder: &Path) -> io::Result<()> {
                 }
                 from = false;
                 to = false;
-                "250-Faro\r\n250-8BITMIME\r\n250 SIZE 10485760"
+                "250-Lynko\r\n250-8BITMIME\r\n250 SIZE 10485760"
             }
             x if x.starts_with("MAIL FROM:") => {
                 from = true;

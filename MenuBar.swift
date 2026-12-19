@@ -14,8 +14,8 @@ struct StartupPreferences:View {
     var body:some View {
         VStack(alignment:.leading,spacing:10) {
             Text("Inicio y segundo plano").font(.headline)
-            Toggle("Iniciar sitios al abrir Faro",isOn:$enabled).toggleStyle(.switch)
-            Text("Puedes excluir proyectos en Sitios. Al cerrar la ventana, los servidores siguen activos. Para finalizar, usa Salir de Faro (⌘Q).")
+            Toggle("Iniciar sitios al abrir Lynko",isOn:$enabled).toggleStyle(.switch)
+            Text("Puedes excluir proyectos en Sitios. Al cerrar la ventana, los servidores siguen activos. Para finalizar, usa Salir de Lynko (⌘Q).")
                 .foregroundColor(.secondary).fixedSize(horizontal:false,vertical:true)
         }
     }
@@ -27,8 +27,8 @@ struct SiteStartupSwitch:View {
         _included = AppStorage(wrappedValue:true,Startup.key(site))
     }
     var body:some View {
-        Toggle("Iniciar al abrir Faro",isOn:$included).toggleStyle(.switch)
-            .disabled(!enabled).help(enabled ? "Se aplicará al volver a abrir Faro" : "Activa el inicio de sitios en General")
+        Toggle("Iniciar al abrir Lynko",isOn:$included).toggleStyle(.switch)
+            .disabled(!enabled).help(enabled ? "Se aplicará al volver a abrir Lynko" : "Activa el inicio de sitios en General")
     }
 }
 struct FailureList:View {
@@ -66,38 +66,32 @@ extension Model {
     }
 }
 
-// Monochrome lighthouse and beam, sized in points for standard and Retina screens.
+// A template silhouette keeps the cat visible on both light and dark menu bars.
 private func menuIcon() -> NSImage {
     let image = NSImage(size:NSSize(width:20,height:18),flipped:false) { _ in
         NSColor.black.setFill()
-        let tower = NSBezierPath()
-        tower.move(to:NSPoint(x:1,y:1))
-        for pt in [NSPoint(x:3,y:10),NSPoint(x:9,y:10),NSPoint(x:11,y:1),
-                   NSPoint(x:7,y:1),NSPoint(x:7,y:5),NSPoint(x:5,y:5),NSPoint(x:5,y:1)] {
-            tower.line(to:pt)
+        let head = NSBezierPath()
+        head.move(to:NSPoint(x:2,y:9))
+        head.line(to:NSPoint(x:1,y:17))
+        head.line(to:NSPoint(x:7,y:13))
+        head.curve(to:NSPoint(x:13,y:13),controlPoint1:NSPoint(x:9,y:13.6),controlPoint2:NSPoint(x:11,y:13.6))
+        head.line(to:NSPoint(x:19,y:17))
+        head.line(to:NSPoint(x:18,y:9))
+        head.curve(to:NSPoint(x:10,y:1),controlPoint1:NSPoint(x:20,y:4),controlPoint2:NSPoint(x:14,y:1))
+        head.curve(to:NSPoint(x:2,y:9),controlPoint1:NSPoint(x:6,y:1),controlPoint2:NSPoint(x:0,y:4))
+        head.close()
+        head.windingRule = .evenOdd
+        for x in [CGFloat(4.5),CGFloat(11.5)] {
+            head.appendOval(in:NSRect(x:x,y:7,width:4,height:2.5))
         }
-        tower.close()
-        tower.fill()
-        NSBezierPath(roundedRect:NSRect(x:1,y:9,width:14,height:2),xRadius:0.7,yRadius:0.7).fill()
-        NSBezierPath(rect:NSRect(x:3,y:11,width:1.6,height:4)).fill()
-        NSBezierPath(rect:NSRect(x:7.4,y:11,width:1.6,height:4)).fill()
-        let top = NSBezierPath()
-        top.move(to:NSPoint(x:1,y:14.5))
-        top.line(to:NSPoint(x:6,y:18))
-        top.line(to:NSPoint(x:11,y:14.5))
-        top.close()
-        top.fill()
-        let beam = NSBezierPath()
-        beam.move(to:NSPoint(x:10,y:13))
-        beam.line(to:NSPoint(x:19,y:17))
-        beam.line(to:NSPoint(x:19,y:12))
-        beam.close()
-        beam.fill()
+        head.appendOval(in:NSRect(x:9,y:4,width:2,height:1.5))
+        head.fill()
         return true
     }
     image.isTemplate = true
     return image
 }
+
 
 private final class MenuAction:NSMenuItem {
     var callback:(()->Void)?
@@ -124,7 +118,7 @@ final class Delegate:NSObject,NSApplicationDelegate,NSMenuDelegate,NSWindowDeleg
                                 set:{ [weak self] value in self?.model.page = value })
         let view = Dashboard(updates:updates,model:model,mailbox:mailbox,page:page)
         let main = NSWindow(contentViewController:NSHostingController(rootView:view))
-        main.title = "Faro"
+        main.title = "Lynko"
         main.styleMask = [.titled,.closable,.miniaturizable,.resizable]
         main.isReleasedWhenClosed = false
         main.delegate = self
@@ -134,9 +128,9 @@ final class Delegate:NSObject,NSApplicationDelegate,NSMenuDelegate,NSWindowDeleg
         window = main
         let item = NSStatusBar.system.statusItem(withLength:NSStatusItem.squareLength)
         item.button?.image = menuIcon()
-        item.button?.toolTip = "Faro"
-        item.button?.setAccessibilityLabel("Faro")
-        let menu = NSMenu(title:"Faro")
+        item.button?.toolTip = "Lynko"
+        item.button?.setAccessibilityLabel("Lynko")
+        let menu = NSMenu(title:"Lynko")
         menu.delegate = self
         menu.autoenablesItems = false
         item.menu = menu
@@ -278,7 +272,7 @@ final class Delegate:NSObject,NSApplicationDelegate,NSMenuDelegate,NSWindowDeleg
         menu.removeAllItems()
         model.refresh()
         reloadPHP()
-        jump(menu,"Abrir Faro",model.page)
+        jump(menu,"Abrir Lynko",model.page)
         jump(menu,"Sitios",1)
         add(menu,"Agregar sitio…","n") { [weak self] in
             guard let owner = self else { return }
@@ -299,7 +293,7 @@ final class Delegate:NSObject,NSApplicationDelegate,NSMenuDelegate,NSWindowDeleg
             .isEnabled = !model.running.isEmpty || !model.starting.isEmpty
         add(menu,"Detener todos los servidores…") { [weak self] in
             guard let owner = self else { return }
-            guard confirm("Detener servidores de desarrollo","Se detendrán sitios, colas, procesos de Node, HTTPS, túneles y bases de datos de Faro. El correo local seguirá activo.") else { return }
+            guard confirm("Detener servidores de desarrollo","Se detendrán sitios, colas, procesos de Node, HTTPS, túneles y bases de datos de Lynko. El correo local seguirá activo.") else { return }
             owner.model.stopPHP()
             for key in Array(owner.tools.tasks.keys) {
                 if ["https","mysql","postgres","redis"].contains(key) || key.hasPrefix("node-") {
@@ -316,11 +310,11 @@ final class Delegate:NSObject,NSApplicationDelegate,NSMenuDelegate,NSWindowDeleg
             self?.updates.check()
         }
         menu.addItem(.separator())
-        add(menu,"Salir de Faro","q") { NSApp.terminate(nil) }
+        add(menu,"Salir de Lynko","q") { NSApp.terminate(nil) }
     }
 }
 
-@main struct FaroApp:App {
+@main struct LynkoApp:App {
     @NSApplicationDelegateAdaptor(Delegate.self) var delegate
     var body:some Scene {
         Settings { StartupPreferences().padding(22).frame(width:420) }

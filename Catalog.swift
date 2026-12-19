@@ -108,7 +108,7 @@ struct RuntimeTable:View {
             controls
             if !catalog.note.isEmpty { Text(catalog.note).font(.caption).foregroundColor(.orange) }
             if catalog.loading { ProgressView().controlSize(.small) }
-            if busy { Text("Operación en curso. Consulta la salida antes de cerrar Faro.").foregroundColor(.secondary) }
+            if busy { Text("Operación en curso. Consulta la salida antes de cerrar Lynko.").foregroundColor(.secondary) }
             table
             footer
         }.panel()

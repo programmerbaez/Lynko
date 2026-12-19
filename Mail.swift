@@ -68,7 +68,7 @@ final class MailStore:ObservableObject {
             DispatchQueue.main.async {
                 if !allowed {
                     self.setAlerts(false)
-                    self.error = err?.localizedDescription ?? "Permite las notificaciones de Faro en Preferencias del Sistema."
+                    self.error = err?.localizedDescription ?? "Permite las notificaciones de Lynko en Preferencias del Sistema."
                 }
             }
         }
@@ -81,7 +81,7 @@ final class MailStore:ObservableObject {
         guard alerts else { return }
         let content = UNMutableNotificationContent()
         let project = msg.project.map { URL(fileURLWithPath:$0).lastPathComponent } ?? "Sin asignar"
-        content.title = "Faro · " + project
+        content.title = "Lynko · " + project
         content.body = count == 1 ? "Nuevo correo de prueba" : "\(count) correos nuevos"
         content.sound = .default
         content.userInfo = ["mail":msg.id]

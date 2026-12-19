@@ -6,7 +6,7 @@ use Test::More;
 sub check {
     my ($version,$tag,$arch,$override,$asset)=@_;
     my $v=$tag; $v=~s/^v//;
-    my $name="Faro-$v-macOS-$arch.zip";
+    my $name="Lynko-$v-macOS-$arch.zip";
     my $release={tag_name=>$tag,assets=>[{name=>$name,state=>'uploaded',size=>1024,digest=>'sha256:'.('f'x64),browser_download_url=>"https://github.com/programmerbaez/Faro/releases/download/$tag/$name",%$asset}],%$override};
     my ($fh,$path)=tempfile(UNLINK=>1);
     print $fh encode_json($release);
@@ -27,4 +27,5 @@ is(check('0.6.0','v0.7.0','x86_64',{prerelease=>1},{})->{state},'empty','prerele
 is(check('0.6.0','v0.7.0','x86_64',{},{digest=>undef})->{state},'missing','no digest');
 is(check('0.6.0','v0.7.0','x86_64',{},{browser_download_url=>'https://example.org/a'})->{state},'missing','wrong origin');
 is(check('0.6.0','v0.7.0-dev','x86_64',{},{})->{state},'error','bad tag');
+is(check("0.8.0","v0.9.1","x86_64",{html_url=>"https://github.com/programmerbaez/Lynko/releases/tag/v0.9.1"},{browser_download_url=>"https://github.com/programmerbaez/Lynko/releases/download/v0.9.1/Lynko-0.9.1-macOS-x86_64.zip"})->{state},"ready","renamed repo");
 done_testing();

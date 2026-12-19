@@ -1,41 +1,45 @@
-<img src="Resources/FaroMark.png" width="100" alt="Faro">
+<img src="Resources/LynkoMark.png" width="100" alt="Lynko">
 
-# Faro 0.8.0 para macOS
+# Lynko 0.9.0 para macOS
+
+**Local development, simplified.**
+
+Lynko es el nuevo nombre de Faro. Cierra Faro con ⌘Q y ejecuta `bash Compilar.command` para generar `dist/Lynko.app`. El primer cambio de nombre requiere recompilar. Conserva `~/Library/Application Support/Faro` y el identificador `dev.baez.Faro` para reutilizar los sitios, correos, preferencias y servicios. Evita abrir ambas apps al mismo tiempo.
 
 Aplicación independiente para desarrollo local con Laravel. Rust gestiona PHP, SMTP y el protocolo DBGp. SwiftUI presenta el panel y controla las herramientas externas. Se incluyen el código y la biblioteca Intel comprimida en `Intel/libfaro.a.gz`. Al ejecutar `bash Compilar.command` se descomprime y se comprueba su SHA-256 automáticamente. No se distribuyen binarios de Herd.
 
 ## Barra de menús y ejecución en segundo plano
 
-Desde la versión 0.7.0, el icono monocromático de Faro aparece en la barra superior de macOS. Cerrar la ventana con el botón rojo conserva la aplicación y los sitios. Para volver, haz clic en el Dock o elige Abrir Faro en el menú superior. Usa Salir de Faro o ⌘Q antes de recompilar.
+El icono monocromático del gato aparece en la barra superior de macOS. Cerrar la ventana con el botón rojo conserva la aplicación y los sitios. Para volver, haz clic en el Dock o elige Abrir Lynko en el menú superior. Usa Salir de Lynko o ⌘Q antes de recompilar.
 
-- Al abrir Faro se inician los servidores PHP de los proyectos registrados. Los proyectos que agregues también se inician al guardarlos. Solo registra proyectos de confianza. Los sitios escuchan en 127.0.0.1 y conservan sus puertos.
+- Al abrir Lynko se inician los servidores PHP de los proyectos registrados. Los proyectos que agregues también se inician al guardarlos. Solo registra proyectos de confianza. Los sitios escuchan en 127.0.0.1 y conservan sus puertos.
 - En General puedes desactivar el inicio automático. En Sitios → General puedes excluir proyectos individuales. Detener un sitio lo mantiene apagado durante la sesión. Volver a mostrar la ventana no reinicia proyectos detenidos.
 - Si un sitio falla, los demás continúan. General muestra los fallos y permite reintentar. Las comprobaciones de PHP se limitan a tres simultáneas.
-- El menú muestra los sitios activos, sus registros, el estado de los servicios gestionados por Faro y el selector PHP. Cambiar el PHP predeterminado se aplica a sitios nuevos o en modo automático en su siguiente arranque.
-- El correo local sigue activo en segundo plano. Las colas, Node, las bases de datos, HTTPS y los túneles públicos solo se inician manualmente. Detener todos los servidores también interrumpe los procesos Node iniciados por Faro. El inicio de Faro al iniciar sesión en macOS no se modifica.
+- El menú muestra los sitios activos, sus registros, el estado de los servicios gestionados por Lynko y el selector PHP. Cambiar el PHP predeterminado se aplica a sitios nuevos o en modo automático en su siguiente arranque.
+- El correo local sigue activo en segundo plano. Las colas, Node, las bases de datos, HTTPS y los túneles públicos solo se inician manualmente. Detener todos los servidores también interrumpe los procesos Node iniciados por Lynko. El inicio de Lynko al iniciar sesión en macOS no se modifica.
 
 ## Selección de PHP
 
-Los sitios guardados con el nombre genérico php entran en modo Automático. Faro prueba primero tu selección global y busca PHP CLI en sus instalaciones privadas, Herd, MacPorts y las demás rutas conocidas. La comprobación se hace en segundo plano. No hace falta desvincular el proyecto. Si una ruta fijada dejó de funcionar, selecciona Sitios → General → Versión de PHP → Automático o elige el ejecutable correcto. Después de iniciar verás la ruta utilizada.
+Los sitios guardados con el nombre genérico php entran en modo Automático. Lynko prueba primero tu selección global y busca PHP CLI en sus instalaciones privadas, Herd, MacPorts y las demás rutas conocidas. La comprobación se hace en segundo plano. No hace falta desvincular el proyecto. Si una ruta fijada dejó de funcionar, selecciona Sitios → General → Versión de PHP → Automático o elige el ejecutable correcto. Después de iniciar verás la ruta utilizada.
 
 Para comprobar el detector con ejecutables simulados usa `perl tests/php-resolver.pl`.
 
 ## Actualizaciones desde GitHub
 
-La primera instalación de 0.8.0 requiere ejecutar `bash Compilar.command` una vez. Cierra la versión anterior antes de compilar. El panel Actualizaciones consulta https://api.github.com/repos/programmerbaez/Faro/releases/latest sin token. El botón Buscar ahora funciona bajo demanda. La consulta diaria es opcional y solo se realiza mientras Faro está abierto. La descarga e instalación requieren tu intervención.
+La primera instalación de 0.9.0 requiere ejecutar `bash Compilar.command` una vez. Cierra la versión anterior antes de compilar. El panel Actualizaciones consulta https://api.github.com/repositories/1502829443/releases/latest sin token. El botón Buscar ahora funciona bajo demanda. La consulta diaria es opcional y solo se realiza mientras Lynko está abierto. La descarga e instalación requieren tu intervención.
 
-Faro comprueba etiquetas estables con tres números, por ejemplo v0.8.1. Los commits a main, los borradores, las versiones preliminares y los ZIP de código fuente que genera GitHub no se instalan. Si no hay publicaciones, Faro lo indica. Cuando hay una versión superior, muestra las notas y el enlace. Selecciona Descargar y luego Instalar y reiniciar tras detener sitios, colas y servicios.
+Lynko comprueba etiquetas estables con tres números, por ejemplo v0.9.1. Los commits a main, los borradores, las versiones preliminares y los ZIP de código fuente que genera GitHub no se instalan. Si no hay publicaciones, Lynko lo indica. Cuando hay una versión superior, muestra las notas y el enlace. Selecciona Descargar y luego Instalar y reiniciar tras detener sitios, colas y servicios.
 
 El actualizador exige un ZIP de hasta 256 MiB del mismo repositorio, con el SHA-256 que informa GitHub. Revisa el identificador de aplicación, la arquitectura, la versión, el mínimo de macOS y la firma local. La firma ad hoc no autentica al responsable del proyecto. El SHA-256 procede del mismo servicio que aloja el archivo. Instala solo si confías en quien controla las publicaciones. No se omiten los controles de macOS.
 
-El reemplazo usa permisos de usuario. Si la carpeta no admite escritura, se puede abrir la descarga verificada y copiar la aplicación manualmente. El asistente deja una copia Faro-anterior-fecha.app junto a Faro.app. Si falla la sustitución o el comando de apertura, intenta restaurarla. No detecta fallos posteriores al arranque. Para volver manualmente, cierra Faro, aparta la versión nueva y renombra la copia a Faro.app. Los sitios, servicios y correos permanecen en ~/Library/Application Support/Faro. El registro del reinicio es Actualizacion.log en esa carpeta. Las descargas se conservan en Updates. Puedes retirarlas con Faro cerrado.
+El reemplazo usa permisos de usuario. Si la carpeta no admite escritura, se puede abrir la descarga verificada y copiar la aplicación manualmente. El asistente deja una copia Lynko-anterior-fecha.app junto a Lynko.app. Si falla la sustitución o el comando de apertura, intenta restaurarla. No detecta fallos posteriores al arranque. Para volver manualmente, cierra Lynko, aparta la versión nueva y renombra la copia a Lynko.app. Los sitios, servicios y correos permanecen en ~/Library/Application Support/Faro. El registro del reinicio es Actualizacion.log en esa carpeta. Las descargas se conservan en Updates. Puedes retirarlas con Lynko cerrado.
 
 ### Preparar una publicación en tu Mac
 
-1. Para una futura actualización cambia CFBundleShortVersionString en Info.plist, por ejemplo a 0.8.1, e incrementa CFBundleVersion. El número de la biblioteca Rust es independiente.
-2. Ejecuta `bash Empaquetar.command` desde la carpeta del proyecto. Genera el ZIP de Faro.app y su archivo .sha256 en dist. No envía archivos a GitHub.
-3. En un repositorio con al menos un commit crea una publicación estable en https://github.com/programmerbaez/Faro/releases/new con la etiqueta v0.8.1. Adjunta el archivo exacto Faro-0.8.1-macOS-x86_64.zip para Intel. Para Apple Silicon genera y adjunta Faro-0.8.1-macOS-arm64.zip en un Mac de esa arquitectura. También se acepta un binario universal empaquetado con el sufijo universal. El .sha256 es para comprobación manual. Faro usa digest de la API. Marca la publicación como la más reciente.
-4. Desde Faro 0.8.0 pulsa Buscar ahora. La prueba local `perl tests/updates.pl` cubre la selección de paquetes sin publicar nada. El reemplazo y la apertura en Monterey requieren una prueba en macOS.
+1. Para una futura actualización cambia CFBundleShortVersionString en Info.plist, por ejemplo a 0.9.1, e incrementa CFBundleVersion. El número de la biblioteca Rust es independiente.
+2. Ejecuta `bash Empaquetar.command` desde la carpeta del proyecto. Genera el ZIP de Lynko.app y su archivo .sha256 en dist. No envía archivos a GitHub.
+3. En un repositorio con al menos un commit crea una publicación estable en https://github.com/programmerbaez/Faro/releases/new con la etiqueta v0.9.1. Adjunta el archivo exacto Lynko-0.9.1-macOS-x86_64.zip para Intel. Para Apple Silicon genera y adjunta Lynko-0.9.1-macOS-arm64.zip en un Mac de esa arquitectura. También se acepta un binario universal empaquetado con el sufijo universal. El .sha256 es para comprobación manual. Lynko usa digest de la API. Marca la publicación como la más reciente.
+4. Desde Lynko 0.9.0 pulsa Buscar ahora. La prueba local `perl tests/updates.pl` cubre la selección de paquetes sin publicar nada. El reemplazo y la apertura en Monterey requieren una prueba en macOS.
 
 ## Cambios en 0.5.0
 
@@ -48,27 +52,27 @@ El reemplazo usa permisos de usuario. Si la carpeta no admite escritura, se pued
 
 ## Catálogos de PHP y Node.js
 
-1. Abre PHP o Node.js. La primera consulta usa internet. Faro lee los índices oficiales de https://www.php.net/releases/ y https://nodejs.org/dist/index.json, agrupa las publicaciones estables con número de tres componentes y almacena las respuestas durante seis horas. Actualizar catálogo fuerza una consulta y conserva las respuestas previas si falla la red. Puedes desmarcar el filtro para ver también los registros históricos y los incompatibles. No se muestran versiones experimentales.
-2. Elige la rama y despliega la versión para escoger un parche concreto. El filtro de búsqueda acepta prefijos como 8.4 o 22.14. El estado local se obtiene ejecutando --version en las ubicaciones conocidas. Instalar o compilar requiere una acción explícita. No cierres Faro durante la operación. Revisa la salida debajo del panel.
-3. **Node.js** usa archivos oficiales darwin-x64 o darwin-arm64 según la arquitectura de Faro. Para las ramas 24 a 26 se exige macOS 13.5. Otras ramas con archivo y npm son candidatas, sin garantía de ejecución. El instalador verifica SHA-256 con el manifiesto oficial, la versión del ejecutable y el arranque de npm antes de mover el directorio a su ubicación final. Actualizar instala en paralelo. En Intel con Monterey empieza por la última revisión disponible de la rama 22. En Apple Silicon compila Faro de manera nativa.
+1. Abre PHP o Node.js. La primera consulta usa internet. Lynko lee los índices oficiales de https://www.php.net/releases/ y https://nodejs.org/dist/index.json, agrupa las publicaciones estables con número de tres componentes y almacena las respuestas durante seis horas. Actualizar catálogo fuerza una consulta y conserva las respuestas previas si falla la red. Puedes desmarcar el filtro para ver también los registros históricos y los incompatibles. No se muestran versiones experimentales.
+2. Elige la rama y despliega la versión para escoger un parche concreto. El filtro de búsqueda acepta prefijos como 8.4 o 22.14. El estado local se obtiene ejecutando --version en las ubicaciones conocidas. Instalar o compilar requiere una acción explícita. No cierres Lynko durante la operación. Revisa la salida debajo del panel.
+3. **Node.js** usa archivos oficiales darwin-x64 o darwin-arm64 según la arquitectura de Lynko. Para las ramas 24 a 26 se exige macOS 13.5. Otras ramas con archivo y npm son candidatas, sin garantía de ejecución. El instalador verifica SHA-256 con el manifiesto oficial, la versión del ejecutable y el arranque de npm antes de mover el directorio a su ubicación final. Actualizar instala en paralelo. En Intel con Monterey empieza por la última revisión disponible de la rama 22. En Apple Silicon compila Lynko de manera nativa.
 4. **PHP** consulta también el índice local de MacPorts. Usa Sincronizar MacPorts si está desactualizado. Instalar desde MacPorts añade extensiones. Actualizar desde MacPorts puede cambiar el ejecutable compartido de la rama para otros proyectos. Los permisos del administrador se solicitan desde macOS. Para parches diferentes, la opción Compilar está disponible para PHP 7 o superior si el índice incluye el SHA-256 del tar.gz. Antes usa Dependencias para compilar. Requiere las herramientas de Apple y MacPorts. Se compila el CLI con dos tareas y se verifican versión y extensiones básicas. El CLI privado no incluye Xdebug ni PDO PostgreSQL. Usa la variante MacPorts si los necesitas. Los fallos por SDK y bibliotecas antiguas se ven en el registro. La existencia de fuentes no acredita compatibilidad.
-5. Pulsa Usar para seleccionar un ejecutable local. Node.js se aplica a las próximas tareas de Faro. El PHP global se aplica a sitios nuevos. Para cambiar uno existente detén PHP y la cola, abre Sitios y elige su ejecutable. Los directorios privados están en ~/Library/Application Support/Faro/Runtimes. Faro no edita tu perfil de Terminal. Las versiones antiguas pueden tener vulnerabilidades conocidas.
+5. Pulsa Usar para seleccionar un ejecutable local. Node.js se aplica a las próximas tareas de Lynko. El PHP global se aplica a sitios nuevos. Para cambiar uno existente detén PHP y la cola, abre Sitios y elige su ejecutable. Los directorios privados están en ~/Library/Application Support/Faro/Runtimes. Lynko no edita tu perfil de Terminal. Las versiones antiguas pueden tener vulnerabilidades conocidas.
 6. La prueba sin red se ejecuta con `bash tests/catalog.sh`. Comprueba clasificación, filtros, detección y rutas con espacios. Durante el desarrollo se consultaron ambos índices y se descargó y verificó el archivo oficial de Node 22.14.0 Intel. El enlace SwiftUI y las instalaciones en Monterey quedan pendientes de prueba en un Mac.
 
 ## Nueva interfaz
 
-Cierra Faro y extrae el ZIP en una carpeta nueva. Conserva la carpeta de datos existente. La app usa el mismo identificador y la misma estructura de sitios que la 0.2.0. El núcleo Rust continúa en 0.2.0.
+Cierra Lynko y extrae el ZIP en una carpeta nueva. Conserva la carpeta de datos existente. La app usa el mismo identificador y la misma estructura de sitios que la 0.2.0. El núcleo Rust continúa en 0.2.0.
 
-- General muestra la actividad local. El control de transparencia afecta a la barra lateral y a la lista de proyectos. Si macOS reduce las transparencias, Faro deja las superficies opacas.
+- General muestra la actividad local. El control de transparencia afecta a la barra lateral y a la lista de proyectos. Si macOS reduce las transparencias, Lynko deja las superficies opacas.
 - Sitios filtra por nombre, carpeta o dominio. General incluye controles de PHP y una vista previa WebKit opcional. La vista carga la URL HTTP local en una sesión temporal y bloquea la navegación a otros orígenes. La página puede solicitar recursos externos. Si el proyecto redirige al dominio .test o requiere una sesión del navegador, usa Abrir sitio. En Información puedes revisar los archivos del proyecto sin abrir su contenido. Herramientas reúne cola, editor, terminal y registros.
 - PHP y Node.js muestran los ejecutables detectados. El catálogo consulta --version en rutas conocidas. Usa solo ejecutables de confianza. Node.js reconoce también ~/.nvm/versions/node. La selección de Node es global y la de PHP puede cambiar por sitio.
 - La vista previa se desactiva al cambiar de sitio. El historial de correos, la configuración y los datos de los servicios se conservan al actualizar.
 
 ## Primera ejecución en Intel con Monterey 12.7.6
 
-1. Extrae la carpeta completa. Cierra la versión anterior. Abre Terminal, escribe `cd `, arrastra la carpeta Faro y pulsa Intro.
+1. Extrae la carpeta completa. Cierra la versión anterior. Abre Terminal, escribe `cd `, arrastra la carpeta del proyecto y pulsa Intro.
 2. Ejecuta `bash Compilar.command`. Se requieren las herramientas de Apple con un SDK de macOS y Swift 5.7 o compatible. Si no están instaladas, usa `xcode-select --install`. No uses sudo para compilar ni abrir la app.
-3. El script verifica Intel/libfaro.a, compila SwiftUI, firma localmente y abre dist/Faro.app. Puedes copiarla a Aplicaciones. No está notarizada. Para reconstruir también Rust usa `FARO_REBUILD=1 bash Compilar.command` con Cargo nativo. En Apple Silicon se necesita Cargo.
+3. El script verifica Intel/libfaro.a, compila SwiftUI, firma localmente y abre dist/Lynko.app. Puedes copiarla a Aplicaciones. No está notarizada. Para reconstruir también Rust usa `FARO_REBUILD=1 bash Compilar.command` con Cargo nativo. En Apple Silicon se necesita Cargo.
 4. Si algo falla, consulta Compilacion.log y ejecuta `bash Diagnostico.command`. Revisa Diagnostico.txt antes de compartirlo. Incluye versiones, extensiones y salida del compilador. No recopila el contenido de .env, mensajes o bases de datos.
 5. Abre General y luego PHP. Si ya tienes PHP, usa la ruta absoluta que devuelve `which php`. Para instalar herramientas desde los botones se necesita [MacPorts](https://www.macports.org/install.php) para Monterey en /opt/local y acceso a internet. Su disponibilidad depende del catálogo y del sistema. No se requiere Homebrew. Si un paquete falla, revisa Salida de admin. Espera a que termine antes de iniciar otra instalación.
 
@@ -76,7 +80,7 @@ Cierra Faro y extrae el ZIP en una carpeta nueva. Conserva la carpeta de datos e
 
 - PHP permite instalar paquetes de MacPorts y compilar versiones concretas. Pulsa Usar después de instalar. En Sitios puedes cambiar el ejecutable de un proyecto detenido. Si Finder no ve tus comandos, usa rutas absolutas.
 - En Sitios agrega una carpeta de confianza con artisan, public/index.php, dependencias de Composer y .env preparado. Inicia PHP, abre el sitio y prueba una ruta secundaria. El servidor de desarrollo escucha en 127.0.0.1 desde el puerto 8100. Si hay conflicto revisa Registros. Desvincular conserva el proyecto. Los registros se identifican por puerto y pueden conservar datos de sitios anteriores.
-- En Correo comprueba el estado y ejecuta `bash ProbarCorreo.command`. Abre el mensaje, copia las claves al .env local, revisa MAIL_URL y limpia la configuración desde Integraciones. Reinicia los trabajadores. Faro solo captura SMTP en 127.0.0.1:1025 sin TLS ni autenticación. Máximo 10 MiB por mensaje. Selecciona el mensaje para leer el texto, ver HTML o inspeccionar las cabeceras. Usa Acciones para abrir el original o guardarlo. Un transporte distinto podría enviar correo real.
+- En Correo comprueba el estado y ejecuta `bash ProbarCorreo.command`. Abre el mensaje, copia las claves al .env local, revisa MAIL_URL y limpia la configuración desde Integraciones. Reinicia los trabajadores. Lynko solo captura SMTP en 127.0.0.1:1025 sin TLS ni autenticación. Máximo 10 MiB por mensaje. Selecciona el mensaje para leer el texto, ver HTML o inspeccionar las cabeceras. Usa Acciones para abrir el original o guardarlo. Un transporte distinto podría enviar correo real.
 - En Node selecciona un binario llamado node con npm en su carpeta. Comprueba Versiones y ejecuta npm install, dev o build. Dev añade --host 127.0.0.1, pensado para Vite. Usa proyectos de confianza. Revisa la salida para conocer el puerto.
 - En Integraciones abre la carpeta con VS Code, Terminal o PhpStorm si están instalados. También puedes listar rutas y limpiar la configuración. Los atajos se muestran en Atajos y funcionan dentro de la aplicación.
 
@@ -104,7 +108,7 @@ La cola ejecuta artisan queue:work con un intento y puede modificar datos reales
 
 ## Dumps y depurador
 
-Detén PHP y la cola para cambiar estas opciones. Activa la captura y reinicia el sitio. Prueba `faro_dump(['estado' => 'OK']);` dentro de una ruta local. El ayudante solo existe cuando Faro activa la captura. Quita la llamada al terminar. También instala un manejador de Symfony para dump() que el framework puede sustituir. Los archivos .dump rotan al superar aproximadamente 5 MiB. La copia .old no se borra al limpiar la vista.
+Detén PHP y la cola para cambiar estas opciones. Activa la captura y reinicia el sitio. Prueba `faro_dump(['estado' => 'OK']);` dentro de una ruta local. El ayudante solo existe cuando Lynko activa la captura. Quita la llamada al terminar. También instala un manejador de Symfony para dump() que el framework puede sustituir. Los archivos .dump rotan al superar aproximadamente 5 MiB. La copia .old no se borra al limpiar la vista.
 
 Instala Xdebug para la misma versión de PHP y verifica que aparezca en el diagnóstico. Activa el sitio en Depurador, inicia PHP, pulsa Escuchar y después Abrir con disparador. Espera la trama inicial, elige el archivo PHP y una línea ejecutable, añade el punto y pulsa Continuar. Usa Pila, Variables y Avanzar. La salida es XML DBGp y algunos valores se muestran codificados en base64. Los puntos se crean por sesión. La escucha es local en el puerto 9003 hasta salir. Cierra otros clientes que ocupen ese puerto.
 
@@ -116,10 +120,10 @@ Para repetir las pruebas de integración con PHP y Xdebug cargado usa `FARO_PHP=
 
 Quedan por verificar en macOS la compilación y el enlace de SwiftUI, los permisos, la instalación con MacPorts, MySQL, PostgreSQL 16, el llavero, los túneles y la integración completa con tu proyecto Laravel. No se ha publicado ningún sitio durante las pruebas.
 
-## Correo por proyecto en Faro 0.8.0
+## Correo por proyecto en Lynko 0.9.0
 
-En Correo elige un sitio registrado para filtrar la bandeja. Faro captura los mensajes en 127.0.0.1, puerto 1025, sin reenviarlos a Internet. La clasificación es local y los archivos .eml originales se conservan. Las bandejas son filtros, no límites de acceso.
+En Correo elige un sitio registrado para filtrar la bandeja. Lynko captura los mensajes en 127.0.0.1, puerto 1025, sin reenviarlos a Internet. La clasificación es local y los archivos .eml originales se conservan. Las bandejas son filtros, no límites de acceso.
 
-- Faro compara el dominio SMTP con el del proyecto y después el nombre y la dirección del remitente con los valores del archivo .env. Si no hay una coincidencia única, revisa Sin asignar. Usa clic derecho sobre un mensaje para cambiar su proyecto. Pulsa recargar después de editar el .env.
+- Lynko compara el dominio SMTP con el del proyecto y después el nombre y la dirección del remitente con los valores del archivo .env. Si no hay una coincidencia única, revisa Sin asignar. Usa clic derecho sobre un mensaje para cambiar su proyecto. Pulsa recargar después de editar el .env.
 - Si varios sitios usan el mismo remitente, selecciona cada proyecto y abre SMTP y Laravel → Copiar identificador. Agrega o reemplaza la línea MAIL_EHLO_DOMAIN en el .env local y ejecuta `php artisan config:clear`. Reinicia Tinker y los trabajadores activos. Laravel debe usar MAIL_EHLO_DOMAIN como local_domain en config/mail.php. Si mueves la carpeta, vuelve a copiar el identificador.
-- Activa Notificaciones y concede permiso a Faro. Al recibir correo con la app abierta, incluso en segundo plano, el aviso muestra el proyecto y la cantidad sin revelar el contenido. Pulsa el aviso para abrir el mensaje más reciente del grupo. La primera lectura y la reindexación del historial no generan avisos.
+- Activa Notificaciones y concede permiso a Lynko. Al recibir correo con la app abierta, incluso en segundo plano, el aviso muestra el proyecto y la cantidad sin revelar el contenido. Pulsa el aviso para abrir el mensaje más reciente del grupo. La primera lectura y la reindexación del historial no generan avisos.

@@ -107,9 +107,9 @@ final class Model: ObservableObject {
         refresh()
     }
 }
-private struct FaroLogo: View {
+private struct LynkoLogo: View {
     let size: CGFloat
-    private static let icon = NSImage(contentsOf: resources.appendingPathComponent("Faro.icns"))
+    private static let icon = NSImage(contentsOf: resources.appendingPathComponent("Lynko.icns"))
     var body: some View {
         Image(nsImage: Self.icon ?? NSApplication.shared.applicationIconImage)
             .resizable()
@@ -174,8 +174,8 @@ struct Dashboard: View {
     var navigation:some View {
         VStack(spacing:0) {
             HStack(spacing:9) {
-                FaroLogo(size:36)
-                Text("Faro").font(.title2.bold())
+                LynkoLogo(size:36)
+                Text("Lynko").font(.title2.bold())
                 Spacer()
             }.padding(.horizontal,18).frame(height:58)
             ScrollView {
@@ -296,13 +296,14 @@ struct Dashboard: View {
             Text("Ejecutable para nuevos sitios")
             TextField("Ruta de PHP",text:$php)
             Button("Seleccionar PHP…") { if let path = choose(false) { php = path } }
-            Text("Los sitios en Automático utilizan esta preferencia. Si escribes php, Faro buscará una instalación local al iniciar.")
+            Text("Los sitios en Automático utilizan esta preferencia. Si escribes php, Lynko buscará una instalación local al iniciar.")
             }.panel()
         case 6...12: extra
         case 14: UpdatesPanel(center:updates,activeJobs:!model.running.isEmpty || !model.starting.isEmpty || !tools.tasks.isEmpty)
         default:
-            FaroLogo(size:112)
-            Text("Faro " + (Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? "") + " · Rust y SwiftUI")
+            LynkoLogo(size:112)
+            Text("Lynko " + (Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? "") + " · Rust y SwiftUI")
+            Text("Local development, simplified.").foregroundColor(.secondary)
             Button("Buscar actualizaciones") { page = 14; updates.check() }
             Text("Aplicación independiente para desarrollo local en macOS Monterey 12.7.6 o posterior.")
             Button("Mostrar datos locales") { NSWorkspace.shared.open(dataDir) }

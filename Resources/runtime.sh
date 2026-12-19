@@ -40,7 +40,7 @@ if [[ "$kind" == node ]]; then
 else
   major=${v%%.*}
   [[ $major -ge 7 ]] || exit 64
-  /opt/local/bin/pkg-config --exists libxml-2.0 openssl sqlite3 oniguruma libcurl libzip || { echo 'Instala las dependencias PHP desde Faro'; exit 1; }
+  /opt/local/bin/pkg-config --exists libxml-2.0 openssl sqlite3 oniguruma libcurl libzip || { echo 'Instala las dependencias PHP desde Lynko'; exit 1; }
   file="php-$v.tar.gz"
   sum=$(/usr/bin/perl -MJSON::PP -0777 -e 'my ($v,$file,$path)=@ARGV; open my $fh,"<",$path or die $!; my $r=decode_json(<$fh>); for(@{$r->{$v}{source}}){if($_->{filename} eq $file){print $_->{sha256};last}}' "$v" "$file" "$base/catalog/php$major.json")
   [[ -n "$sum" ]] || exit 65

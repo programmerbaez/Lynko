@@ -111,7 +111,7 @@ final class Tools: ObservableObject {
             admin("printf '\\n127.0.0.1 \(name) \(marker)\\n' >> /etc/hosts","Agregar dominio local")
         } else {
             let literal = name.replacingOccurrences(of:".",with:"[.]")
-            admin("/usr/bin/sed -i '' '/^127[.]0[.]0[.]1 \(literal) \(marker)$/d' /etc/hosts","Retirar únicamente la entrada de Faro")
+            admin("/usr/bin/sed -i '' '/^127[.]0[.]0[.]1 \(literal) \(marker)$/d' /etc/hosts","Retirar únicamente la entrada de Lynko")
         }
     }
     func proxy(_ sites:[Site]) {
@@ -129,7 +129,7 @@ final class Tools: ObservableObject {
     func trust() {
         let cert = local("tls/caddy/pki/authorities/local/root.crt")
         guard fm.fileExists(atPath:cert.path) else { status = "Inicia HTTPS primero y revisa su registro"; return }
-        guard confirm("Confiar en la autoridad local de Faro","Se añadirá al llavero de tu usuario. Protege la clave privada en la carpeta tls. Puedes retirar la confianza en Acceso a Llaveros.") else { return }
+        guard confirm("Confiar en la autoridad local de Lynko","Se añadirá al llavero de tu usuario. Protege la clave privada en la carpeta tls. Puedes retirar la confianza en Acceso a Llaveros.") else { return }
         start("llavero","/usr/bin/security",["add-trusted-cert","-r","trustRoot","-p","ssl","-k",fm.homeDirectoryForCurrentUser.appendingPathComponent("Library/Keychains/login.keychain-db").path,cert.path])
     }
     func debugger(_ action:String) {

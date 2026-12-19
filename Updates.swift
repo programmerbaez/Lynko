@@ -33,7 +33,7 @@ private func runUpdater(_ executable:String,_ arguments:[String]) throws -> Data
     process.waitUntilExit()
     if process.terminationStatus != 0 {
         let text = String(decoding:data.suffix(500),as:UTF8.self)
-        throw NSError(domain:"Faro",code:Int(process.terminationStatus),userInfo:[NSLocalizedDescriptionKey:text.isEmpty ? "No se pudo verificar la actualización." : text])
+        throw NSError(domain:"Lynko",code:Int(process.terminationStatus),userInfo:[NSLocalizedDescriptionKey:text.isEmpty ? "No se pudo verificar la actualización." : text])
     }
     return data
 }
@@ -84,7 +84,7 @@ final class UpdateCenter:ObservableObject {
         guard !busy, staged == nil, let item = release, item.state == "ready",
               let url = item.url, let version = item.version, let digest = item.digest, let bytes = item.size else { return }
         busy = true
-        status = "Descargando y comprobando Faro " + version + "…"
+        status = "Descargando y comprobando Lynko " + version + "…"
         let folder = local("Updates").appendingPathComponent(UUID().uuidString)
         DispatchQueue.global(qos:.utility).async {
             do {
@@ -111,14 +111,14 @@ final class UpdateCenter:ObservableObject {
     func install() {
         guard !busy, let folder = staged, let digest = release?.digest else { return }
         let current = Bundle.main.bundleURL
-        let next = folder.appendingPathComponent("unpacked/Faro.app")
-        guard current.lastPathComponent == "Faro.app", fm.isWritableFile(atPath:current.deletingLastPathComponent().path),
+        let next = folder.appendingPathComponent("unpacked/Lynko.app")
+        guard current.lastPathComponent == "Lynko.app", fm.isWritableFile(atPath:current.deletingLastPathComponent().path),
               !current.path.contains("/AppTranslocation/") else {
-            status = "No se puede sustituir la app en esta ubicación. Abre la descarga y copia Faro.app manualmente."
+            status = "No se puede sustituir la app en esta ubicación. Abre la descarga y copia Lynko.app manualmente."
             NSWorkspace.shared.activateFileViewerSelecting([next])
             return
         }
-        guard confirm("Instalar y reiniciar Faro","Se cerrará la aplicación y se guardará una copia anterior en la misma carpeta. El paquete proviene de programmerbaez/Faro. La firma local no acredita la identidad del autor.") else { return }
+        guard confirm("Instalar y reiniciar Lynko","Se cerrará la aplicación y se guardará una copia anterior en la misma carpeta. El paquete proviene de GitHub (programmerbaez). La firma local no acredita la identidad del autor.") else { return }
         do {
             let helper = folder.appendingPathComponent(UUID().uuidString + ".sh")
             if !fm.fileExists(atPath:helper.path) {
@@ -147,8 +147,8 @@ struct UpdatesPanel:View {
     @AppStorage("autoUpdates") private var auto = false
     var body:some View {
         VStack(alignment:.leading,spacing:14) {
-            Text("Faro " + appVersion + " · " + updateArch).font(.title2.bold())
-            Link("programmerbaez/Faro · GitHub Releases",destination:releasesURL)
+            Text("Lynko " + appVersion + " · " + updateArch).font(.title2.bold())
+            Link("Lynko · GitHub Releases",destination:releasesURL)
             Divider()
             Toggle("Buscar actualizaciones una vez al día",isOn:$auto)
                 .toggleStyle(.switch).onChange(of:auto) { enabled in if enabled { center.check() } }

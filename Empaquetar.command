@@ -6,12 +6,12 @@ version=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' Info.pl
 arch=$(uname -m)
 [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 64
 cd dist
-name="Faro-$version-macOS-$arch.zip"
+name="Lynko-$version-macOS-$arch.zip"
 work=$(mktemp -d "$PWD/.package.XXXXXXXX")
 trap 'rm -rf "$work"' EXIT
-codesign --verify --deep --strict Faro.app
-lipo Faro.app/Contents/MacOS/Faro -verify_arch "$arch"
-/usr/bin/zip -qry "$work/$name" Faro.app
+codesign --verify --deep --strict Lynko.app
+lipo Lynko.app/Contents/MacOS/Lynko -verify_arch "$arch"
+/usr/bin/zip -qry "$work/$name" Lynko.app
 unzip -tq "$work/$name"
 mv "$work/$name" "$name"
 shasum -a 256 "$name" > "$name.sha256"
