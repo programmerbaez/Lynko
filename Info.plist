@@ -5,8 +5,8 @@
 <key>CFBundleIconFile</key><string>Faro.icns</string>
 <key>CFBundleExecutable</key><string>Faro</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleVersion</key><string>9</string>
-<key>CFBundleShortVersionString</key><string>0.6.2</string>
+<key>CFBundleVersion</key><string>10</string>
+<key>CFBundleShortVersionString</key><string>0.7.0</string>
 <key>LSMinimumSystemVersion</key><string>12.7.6</string>
 <key>NSHighResolutionCapable</key><true/>
 </dict></plist>

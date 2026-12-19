@@ -190,7 +190,7 @@ struct SiteBrowser:View {
                         if confirm("Desvincular " + s.name,"Se conservarán los archivos del proyecto. Retira antes el dominio local si lo agregaste.") {
                             model.save(model.sites.filter { $0.id != s.id })
                         }
-                    }.disabled(live || model.running.contains(s.worker) || tools.active("https") || tools.active("node-\(s.port)") || tools.active("tunnel-\(s.port)"))
+                    }.disabled(phpBusy(s) || tools.active("https") || tools.active("node-\(s.port)") || tools.active("tunnel-\(s.port)"))
                 }.fixedSize()
             }
             if tab == 0 {
@@ -224,6 +224,10 @@ struct SiteBrowser:View {
         }
         return URL(fileURLWithPath:path).lastPathComponent
     }
+    private func phpBusy(_ s:Site) -> Bool {
+        model.starting.contains(s.port) || model.starting.contains(s.worker) ||
+        model.running.contains(s.port) || model.running.contains(s.worker)
+    }
     func configuration(_ s:Site) -> some View {
         VStack(alignment:.leading,spacing:13) {
             HStack {
@@ -237,8 +241,9 @@ struct SiteBrowser:View {
                     }
                     Button("Volver a buscar PHP") { findPHP() }
                     Button("Elegir ejecutable…") { if let path = choose(false) { change(s,path) } }
-                }.fixedSize().disabled(model.running.contains(s.port) || model.running.contains(s.worker)).help(s.php).onAppear { findPHP() }
+                }.fixedSize().disabled(phpBusy(s)).help(s.php).onAppear { findPHP() }
             }
+            SiteStartupSwitch(site:s).id(s.id)
             if let resolved = model.phpPaths[s.port] {
                 Text(resolved).font(.caption).foregroundColor(.secondary).textSelection(.enabled)
             }

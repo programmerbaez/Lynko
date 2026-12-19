@@ -1,0 +1,315 @@
+import AppKit
+import SwiftUI
+
+enum Startup {
+    static var enabled:Bool { (UserDefaults.standard.object(forKey:"autoSites") as? Bool) ?? true }
+    static func key(_ site:Site) -> String { "startSite:" + site.root }
+    static func includes(_ site:Site) -> Bool {
+        (UserDefaults.standard.object(forKey:key(site)) as? Bool) ?? true
+    }
+}
+struct StartupPreferences:View {
+    @AppStorage("autoSites") private var enabled = true
+    var body:some View {
+        VStack(alignment:.leading,spacing:10) {
+            Text("Inicio y segundo plano").font(.headline)
+            Toggle("Iniciar sitios al abrir Faro",isOn:$enabled).toggleStyle(.switch)
+            Text("Puedes excluir proyectos en Sitios. Al cerrar la ventana, los servidores siguen activos. Para finalizar, usa Salir de Faro (⌘Q).")
+                .foregroundColor(.secondary).fixedSize(horizontal:false,vertical:true)
+        }
+    }
+}
+struct SiteStartupSwitch:View {
+    @AppStorage("autoSites") private var enabled = true
+    @AppStorage private var included:Bool
+    init(site:Site) {
+        _included = AppStorage(wrappedValue:true,Startup.key(site))
+    }
+    var body:some View {
+        Toggle("Iniciar al abrir Faro",isOn:$included).toggleStyle(.switch)
+            .disabled(!enabled).help(enabled ? "Se aplicará al volver a abrir Faro" : "Activa el inicio de sitios en General")
+    }
+}
+struct FailureList:View {
+    @ObservedObject var model:Model
+    var body:some View {
+        VStack(alignment:.leading,spacing:10) {
+            Label("Sitios con problemas",systemImage:"exclamationmark.triangle").foregroundColor(.orange)
+            ForEach(model.sites) { site in
+                if let reason = model.startupFailures[site.id] {
+                    HStack {
+                        Text(site.name).bold()
+                        Spacer()
+                        Button("Reintentar") { model.startPHP(site,queue:false) }
+                    }
+                    Text(reason).font(.caption).foregroundColor(.secondary)
+                }
+            }
+        }
+    }
+}
+extension Model {
+    func startSites(automatic:Bool) {
+        if automatic && !Startup.enabled { return }
+        for site in sites where !automatic || Startup.includes(site) {
+            startPHP(site,queue:false)
+        }
+    }
+    func stopPHP() {
+        launchIDs.removeAll()
+        starting.removeAll()
+        for site in sites { Tools.shared.stop("tunnel-\(site.port)") }
+        shutdown_jobs()
+        running.removeAll()
+        phpPaths.removeAll()
+    }
+}
+
+// Monochrome lighthouse and beam, sized in points for standard and Retina screens.
+private func menuIcon() -> NSImage {
+    let image = NSImage(size:NSSize(width:20,height:18),flipped:false) { _ in
+        NSColor.black.setFill()
+        let tower = NSBezierPath()
+        tower.move(to:NSPoint(x:1,y:1))
+        for pt in [NSPoint(x:3,y:10),NSPoint(x:9,y:10),NSPoint(x:11,y:1),
+                   NSPoint(x:7,y:1),NSPoint(x:7,y:5),NSPoint(x:5,y:5),NSPoint(x:5,y:1)] {
+            tower.line(to:pt)
+        }
+        tower.close()
+        tower.fill()
+        NSBezierPath(roundedRect:NSRect(x:1,y:9,width:14,height:2),xRadius:0.7,yRadius:0.7).fill()
+        NSBezierPath(rect:NSRect(x:3,y:11,width:1.6,height:4)).fill()
+        NSBezierPath(rect:NSRect(x:7.4,y:11,width:1.6,height:4)).fill()
+        let top = NSBezierPath()
+        top.move(to:NSPoint(x:1,y:14.5))
+        top.line(to:NSPoint(x:6,y:18))
+        top.line(to:NSPoint(x:11,y:14.5))
+        top.close()
+        top.fill()
+        let beam = NSBezierPath()
+        beam.move(to:NSPoint(x:10,y:13))
+        beam.line(to:NSPoint(x:19,y:17))
+        beam.line(to:NSPoint(x:19,y:12))
+        beam.close()
+        beam.fill()
+        return true
+    }
+    image.isTemplate = true
+    return image
+}
+
+private final class MenuAction:NSMenuItem {
+    var callback:(()->Void)?
+    @objc func runAction(_ sender:Any?) { callback?() }
+}
+
+final class Delegate:NSObject,NSApplicationDelegate,NSMenuDelegate,NSWindowDelegate {
+    private let model = Model()
+    private let updates = UpdateCenter()
+    private let mailbox = MailStore()
+    private let tools = Tools.shared
+    private var window:NSWindow?
+    private var status:NSStatusItem?
+    private var polling:Timer?
+    private var updateTimer:Timer?
+    private var phpList:[String] = []
+    private var scanning = false
+    private var quitting = false
+
+    func applicationDidFinishLaunching(_ notification:Notification) {
+        NSApp.setActivationPolicy(.regular)
+        let page = Binding<Int>(get:{ [weak self] in self?.model.page ?? 0 },
+                                set:{ [weak self] value in self?.model.page = value })
+        let view = Dashboard(updates:updates,model:model,mailbox:mailbox,page:page)
+        let main = NSWindow(contentViewController:NSHostingController(rootView:view))
+        main.title = "Faro"
+        main.styleMask = [.titled,.closable,.miniaturizable,.resizable]
+        main.isReleasedWhenClosed = false
+        main.delegate = self
+        main.setContentSize(NSSize(width:1050,height:690))
+        main.center()
+        main.setFrameAutosaveName("FaroMain")
+        window = main
+        let item = NSStatusBar.system.statusItem(withLength:NSStatusItem.squareLength)
+        item.button?.image = menuIcon()
+        item.button?.toolTip = "Faro"
+        item.button?.setAccessibilityLabel("Faro")
+        let menu = NSMenu(title:"Faro")
+        menu.delegate = self
+        menu.autoenablesItems = false
+        item.menu = menu
+        status = item
+        show(0)
+        reloadPHP()
+        model.startSites(automatic:true)
+        polling = Timer.scheduledTimer(withTimeInterval:2,repeats:true) { [weak self] _ in
+            guard let owner = self else { return }
+            if !owner.model.running.isEmpty { owner.model.refresh() }
+        }
+        updates.automatic()
+        updateTimer = Timer.scheduledTimer(withTimeInterval:3600,repeats:true) { [weak self] _ in self?.updates.automatic() }
+    }
+
+    private func show(_ page:Int) {
+        model.page = page
+        if window?.isMiniaturized == true { window?.deminiaturize(nil) }
+        NSApp.activate(ignoringOtherApps:true)
+        window?.makeKeyAndOrderFront(nil)
+    }
+    func windowShouldClose(_ sender:NSWindow) -> Bool {
+        if quitting { return true }
+        sender.orderOut(nil)
+        return false
+    }
+    func applicationShouldHandleReopen(_ sender:NSApplication,hasVisibleWindows flag:Bool) -> Bool {
+        show(model.page)
+        return true
+    }
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender:NSApplication) -> Bool { false }
+    func applicationWillTerminate(_ notification:Notification) {
+        quitting = true
+        polling?.invalidate()
+        updateTimer?.invalidate()
+        if let item = status { NSStatusBar.system.removeStatusItem(item) }
+        model.stopPHP()
+        tools.close()
+    }
+    private var preferred:String { UserDefaults.standard.string(forKey:"php") ?? "php" }
+    private func reloadPHP() {
+        guard !scanning else { return }
+        scanning = true
+        PHPResolver.list(preferred) { [weak self] paths in
+            self?.phpList = paths
+            self?.scanning = false
+        }
+    }
+    @discardableResult
+    private func add(_ menu:NSMenu,_ title:String,_ key:String = "",_ action:@escaping ()->Void) -> NSMenuItem {
+        let item = MenuAction(title:title,action:#selector(MenuAction.runAction(_:)),keyEquivalent:key)
+        item.target = item
+        item.callback = action
+        menu.addItem(item)
+        return item
+    }
+    private func jump(_ menu:NSMenu,_ title:String,_ page:Int) {
+        add(menu,title) { [weak self] in self?.show(page) }
+    }
+    private func dot(_ color:NSColor) -> NSImage {
+        NSImage(size:NSSize(width:14,height:14),flipped:false) { _ in
+            color.setFill()
+            NSBezierPath(ovalIn:NSRect(x:2,y:2,width:10,height:10)).fill()
+            return true
+        }
+    }
+    private func submenu(_ menu:NSMenu,_ title:String) -> NSMenu {
+        let item = NSMenuItem(title:title,action:nil,keyEquivalent:"")
+        let child = NSMenu(title:title)
+        child.autoenablesItems = false
+        menu.addItem(item)
+        item.submenu = child
+        return child
+    }
+    private func siteItems(_ menu:NSMenu) {
+        let count = model.sites.filter { model.running.contains($0.port) }.count
+        let sites = submenu(menu,"Sitios activos · \(count)/\(model.sites.count)")
+        jump(sites,"Gestionar sitios…",1)
+        for site in model.sites {
+            let live = model.running.contains(site.port)
+            let pending = model.starting.contains(site.port)
+            let child = submenu(sites,site.name)
+            let failed = model.startupFailures[site.id] != nil
+            let color:NSColor = live ? .systemGreen : (pending || failed ? .systemOrange : .systemGray)
+            sites.items.last?.image = dot(color)
+            add(child,"Abrir en el navegador") {
+                if let url = URL(string:site.url) { NSWorkspace.shared.open(url) }
+            }.isEnabled = live
+            let title = pending ? "Iniciando…" : (live ? "Detener" : "Iniciar")
+            add(child,title) { [weak self] in self?.model.toggle(site,false) }.isEnabled = !pending
+            add(child,"Mostrar carpeta") { NSWorkspace.shared.open(URL(fileURLWithPath:site.root)) }
+            add(child,"Ver registro") { NSWorkspace.shared.open(URL(fileURLWithPath:site.log)) }
+                .isEnabled = fm.fileExists(atPath:site.log)
+        }
+    }
+    private func phpItems(_ menu:NSMenu) {
+        let php = submenu(menu,"PHP predeterminado")
+        let paths = ["php"] + phpList
+        for path in paths {
+            let file = URL(fileURLWithPath:path)
+            var title = "Usar " + file.lastPathComponent
+            if path == "php" { title = "Automático" }
+            else if path.hasPrefix(local("Runtimes/php").path + "/") {
+                title = "Usar PHP " + file.deletingLastPathComponent().deletingLastPathComponent().lastPathComponent
+            } else if path.contains("Herd/bin/") { title += " · Herd" }
+            let item = add(php,title) {
+                UserDefaults.standard.set(path,forKey:"php")
+            }
+            item.state = preferred == path ? .on : .off
+            item.toolTip = path
+        }
+        php.addItem(.separator())
+        jump(php,"Gestionar versiones…",2)
+    }
+    private func serviceItems(_ menu:NSMenu) {
+        let services = submenu(menu,"Estado de servicios")
+        add(services,"SMTP · 1025") { [weak self] in self?.show(4) }
+            .image = dot(model.smtp.isEmpty ? .systemGreen : .systemOrange)
+        for (key,title) in [("https","HTTPS"),("mysql","MySQL"),("postgres","PostgreSQL"),("redis","Redis")] {
+            let item = add(services,title) { [weak self] in
+                self?.tools.selectedLog = key
+                self?.show(key == "https" ? 7 : 3)
+            }
+            item.image = dot(tools.active(key) ? .systemGreen : .systemGray)
+        }
+    }
+    func menuNeedsUpdate(_ menu:NSMenu) {
+        menu.removeAllItems()
+        model.refresh()
+        reloadPHP()
+        jump(menu,"Abrir Faro",model.page)
+        jump(menu,"Sitios",1)
+        add(menu,"Agregar sitio…","n") { [weak self] in
+            guard let owner = self else { return }
+            owner.show(1)
+            DispatchQueue.main.async { owner.model.add(owner.preferred) }
+        }
+        siteItems(menu)
+        menu.addItem(.separator())
+        jump(menu,"Dumps",9)
+        jump(menu,"Correo · \(mailbox.items.count)",4)
+        jump(menu,"Registros",5)
+        jump(menu,"Servicios",3)
+        serviceItems(menu)
+        menu.addItem(.separator())
+        add(menu,"Iniciar todos los sitios") { [weak self] in self?.model.startSites(automatic:false) }
+            .isEnabled = !model.sites.isEmpty
+        add(menu,"Detener sitios y colas") { [weak self] in self?.model.stopPHP() }
+            .isEnabled = !model.running.isEmpty || !model.starting.isEmpty
+        add(menu,"Detener todos los servidores…") { [weak self] in
+            guard let owner = self else { return }
+            guard confirm("Detener servidores de desarrollo","Se detendrán sitios, colas, procesos de Node, HTTPS, túneles y bases de datos de Faro. El correo local seguirá activo.") else { return }
+            owner.model.stopPHP()
+            for key in Array(owner.tools.tasks.keys) {
+                if ["https","mysql","postgres","redis"].contains(key) || key.hasPrefix("node-") {
+                    owner.tools.stop(key)
+                }
+            }
+        }
+        phpItems(menu)
+        menu.addItem(.separator())
+        add(menu,"Abrir carpeta de configuración") { NSWorkspace.shared.open(dataDir) }
+        add(menu,"Ajustes…",",") { [weak self] in self?.show(0) }
+        add(menu,"Buscar actualizaciones…","u") { [weak self] in
+            self?.show(14)
+            self?.updates.check()
+        }
+        menu.addItem(.separator())
+        add(menu,"Salir de Faro","q") { NSApp.terminate(nil) }
+    }
+}
+
+@main struct FaroApp:App {
+    @NSApplicationDelegateAdaptor(Delegate.self) var delegate
+    var body:some Scene {
+        Settings { StartupPreferences().padding(22).frame(width:420) }
+    }
+}

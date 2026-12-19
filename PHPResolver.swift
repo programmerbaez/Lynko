@@ -6,6 +6,12 @@ struct PHPResolution:Decodable {
 }
 
 enum PHPResolver {
+    private static let checks:OperationQueue = {
+        let queue = OperationQueue()
+        queue.maxConcurrentOperationCount = 3
+        queue.qualityOfService = .userInitiated
+        return queue
+    }()
     static let inherited = ProcessInfo.processInfo.environment["PATH"] ?? ""
 
     private static func run(_ mode:String,_ site:String,_ preferred:String,_ folder:String) throws -> Data {
@@ -38,7 +44,7 @@ enum PHPResolver {
 
     static func resolve(_ site:String,_ folder:String,completion:@escaping (PHPResolution)->Void) {
         let preferred = UserDefaults.standard.string(forKey:"php") ?? "php"
-        DispatchQueue.global(qos:.userInitiated).async {
+        checks.addOperation {
             do {
                 let data = try run("resolve",site,preferred,folder)
                 let result = try JSONDecoder().decode(PHPResolution.self,from:data)
@@ -54,18 +60,32 @@ enum PHPResolver {
 extension Model {
     func startPHP(_ site:Site,queue:Bool) {
         let port = queue ? site.worker : site.port
-        guard !starting.contains(port) else { return }
+        guard !starting.contains(port), !running.contains(port) else { return }
+        let request = UUID()
+        launchIDs[port] = request
+        if !queue { startupFailures.removeValue(forKey:site.id) }
         error = ""
         starting.insert(port)
         PHPResolver.resolve(site.php,site.root) { [weak self] result in
-            guard let owner = self, owner.starting.remove(port) != nil else { return }
+            guard let owner = self, owner.launchIDs[port] == request else { return }
+            owner.launchIDs.removeValue(forKey:port)
+            owner.starting.remove(port)
             guard let current = owner.sites.first(where:{ $0.id == site.id }),
                   current.port == site.port, current.php == site.php else { return }
-            guard !result.path.isEmpty else { owner.error = result.message; return }
+            guard !result.path.isEmpty else {
+                owner.error = current.name + " · " + result.message
+                if !queue { owner.startupFailures[current.id] = result.message }
+                return
+            }
             let flags:Int32 = current.mode + (queue ? 1 : 0)
             let reply = run_job(current.root,result.path,current.log,port,flags,resources.path)
-            owner.error = message(reply)
-            if owner.error.isEmpty { owner.phpPaths[port] = result.path }
+            let failure = message(reply)
+            if failure.isEmpty {
+                owner.phpPaths[port] = result.path
+            } else {
+                owner.error = current.name + " · " + failure
+                if !queue { owner.startupFailures[current.id] = failure }
+            }
             owner.refresh()
         }
     }

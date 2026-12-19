@@ -42,6 +42,9 @@ struct Site: Codable, Identifiable {
     var log: String { dataDir.appendingPathComponent("\(port).log").path }
 }
 final class Model: ObservableObject {
+    @Published var page = 0
+    @Published var startupFailures = [String:String]()
+    var launchIDs = [UInt16:UUID]()
     @Published var sites = [Site]()
     @Published var starting = Set<UInt16>()
     @Published var phpPaths = [UInt16:String]()
@@ -62,7 +65,12 @@ final class Model: ObservableObject {
     }
     func save(_ next: [Site]) {
         guard writable else { error = "Revisa sites.json antes de guardar"; return }
-        do { try JSONEncoder().encode(next).write(to: settings,options: .atomic); sites = next }
+        do {
+            try JSONEncoder().encode(next).write(to: settings,options: .atomic)
+            sites = next
+            let ids = Set(next.map { $0.id })
+            startupFailures = startupFailures.filter { ids.contains($0.key) }
+        }
         catch { self.error = error.localizedDescription }
     }
     func add(_ php: String) {
@@ -70,14 +78,24 @@ final class Model: ObservableObject {
         guard fm.fileExists(atPath: path + "/artisan") else { error = "Selecciona una carpeta con artisan"; return }
         guard !sites.contains(where: { $0.root == path }) else { error = "El sitio ya está registrado"; return }
         guard let port = (UInt16(8100)...UInt16(9999)).first(where: { p in !sites.contains { $0.port == p } }) else { return }
-        save(sites + [Site(root:path,port:port,php:php)])
+        let added = Site(root:path,port:port,php:php)
+        save(sites + [added])
+        if sites.contains(where:{ $0.id == path }) && Startup.enabled && Startup.includes(added) {
+            startPHP(added,queue:false)
+        }
     }
     func refresh() {
         var active = Set<UInt16>()
         for s in sites {
             for p in [s.port,s.worker] {
                 if job_state(p,false) { active.insert(p) }
-                else if running.contains(p) { if p == s.port { Tools.shared.stop("tunnel-\(p)") }; error = s.name + " se detuvo. Consulta el registro." }
+                else if running.contains(p) {
+                    if p == s.port {
+                        Tools.shared.stop("tunnel-\(p)")
+                        startupFailures[s.id] = "PHP se detuvo. Consulta el registro."
+                    }
+                    error = s.name + " se detuvo. Consulta el registro."
+                }
             }
         }
         if active != running { running = active; phpPaths = phpPaths.filter { active.contains($0.key) } }
@@ -103,10 +121,10 @@ private struct FaroLogo: View {
 }
 
 struct Dashboard: View {
-    @StateObject private var updates = UpdateCenter()
-    @StateObject var model = Model()
-    @StateObject private var mailbox = MailStore()
-    @State var page = 0
+    @ObservedObject var updates:UpdateCenter
+    @ObservedObject var model:Model
+    @ObservedObject var mailbox:MailStore
+    @Binding var page:Int
     @ObservedObject var tools = Tools.shared
     @AppStorage("php") var php = "php"
     let pages = ["General","Sitios","PHP","Servicios","Correo","Registros","Node.js","Dominios","Expose","Dumps","Depurador","Integraciones","Atajos","Acerca de","Actualizaciones"]
@@ -140,16 +158,15 @@ struct Dashboard: View {
                 }
             }.frame(maxWidth:.infinity,maxHeight:.infinity).background(Color(nsColor:.windowBackgroundColor))
         }.frame(minWidth:935,minHeight:610)
-            .onReceive(clock) { _ in if !model.running.isEmpty { model.refresh() }
-                if page == 8 || page == 9 || page == 10 { tools.refresh() } }
+            .onReceive(clock) { _ in
+                if NSApp.isActive && (page == 8 || page == 9 || page == 10) { tools.refresh() } }
             .onChange(of:model.sites.map { $0.id }) { ids in
                 if let newID = ids.last, ids.count > previousCount {
                     query = ""
                     UserDefaults.standard.set(newID,forKey:"lastSite")
                 }
                 previousCount = ids.count
-            }.onAppear { previousCount = model.sites.count; updates.automatic() }
-            .onReceive(Timer.publish(every:3600,on:.main,in:.default).autoconnect()) { _ in updates.automatic() }
+            }.onAppear { previousCount = model.sites.count }
             .background(shortcutButtons)
     }
     @State private var previousCount = 0
@@ -231,18 +248,19 @@ struct Dashboard: View {
                         Text(site.name).lineLimit(1)
                         Spacer()
                         Text(site.url).foregroundColor(.secondary)
-                        Button(live ? "Detener" : "Iniciar") { model.toggle(site,false) }
+                        Button(live ? "Detener" : "Iniciar") { model.toggle(site,false) }.disabled(model.starting.contains(site.port))
                     }
                 }
                 Divider()
-                Button("Detener todos los procesos PHP") {
-                    for s in model.sites { tools.stop("tunnel-\(s.port)") }
-                    model.starting.removeAll()
-                    shutdown_jobs()
-                    model.running.removeAll()
-                    model.phpPaths.removeAll()
-                }.disabled(model.running.isEmpty && model.starting.isEmpty)
+                HStack {
+                    Button("Iniciar todos los sitios") { model.startSites(automatic:false) }.disabled(model.sites.isEmpty)
+                    Button("Detener procesos PHP") { model.stopPHP() }.disabled(model.running.isEmpty && model.starting.isEmpty)
+                }
             }.panel()
+            StartupPreferences().panel()
+            if !model.startupFailures.isEmpty {
+                FailureList(model:model).panel()
+            }
             VStack(alignment:.leading,spacing:12) {
                 Text("Apariencia").font(.headline)
                 Divider()
@@ -304,12 +322,4 @@ struct Dashboard: View {
             }.frame(maxWidth:.infinity,alignment:.leading).padding(10)
         }
     }
-}
-final class Delegate: NSObject, NSApplicationDelegate {
-    func applicationWillTerminate(_ notification: Notification) { Tools.shared.close(); shutdown_jobs() }
-    func applicationShouldTerminateAfterLastWindowClosed(_ sender:NSApplication) -> Bool { true }
-}
-@main struct FaroApp: App {
-    @NSApplicationDelegateAdaptor(Delegate.self) var delegate
-    var body: some Scene { WindowGroup { Dashboard() }.commands { CommandGroup(replacing:.newItem) {} } }
 }
