@@ -49,7 +49,59 @@ sub read_file {
     read($f,$bytes,$max);
     return $bytes;
 }
+use Digest::SHA qw(sha256_hex);
+use Encode qw(encode_utf8);
+my %rules;
+sub add_rule {
+    my ($key,$root)=@_;
+    $rules{lc $key}{$root}=1;
+}
+sub load_sites {
+    my $file=$ENV{FARO_MAIL_SITES} or return;
+    open my $sites,'<:raw',$file or return;
+    my $list=eval { local $/; decode_json(<$sites>) };
+    return unless ref($list) eq 'ARRAY';
+    for my $site (@$list) {
+        my $root=$site->{root} or next;
+        my $path=encode_utf8($root);
+        add_rule('host:faro-'.substr(sha256_hex($path),0,16).'.test',$root);
+        next unless -f "$path/.env";
+        open my $env,'<:encoding(UTF-8)',"$path/.env" or next;
+        my %v;
+        while (<$env>) {
+            next unless /^\s*(APP_NAME|APP_URL|MAIL_FROM_NAME|MAIL_FROM_ADDRESS|MAIL_EHLO_DOMAIN)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s#]+))/;
+            $v{$1}=$2//$3//$4;
+        }
+        my $host=$v{MAIL_EHLO_DOMAIN}||'';
+        if (!$host && ($v{APP_URL}//'') =~ m{^https?://([\w.-]+)}i) { $host=$1 }
+        add_rule("host:$host",$root) if $host && $host !~ /^(?:localhost|[\d.]+|faro-.*\.test)$/i;
+        my $name=$v{MAIL_FROM_NAME}//'';
+        my $app=$v{APP_NAME}//'';
+        $name =~ s/\x24\{APP_NAME\}/$app/g;
+        my $address=$v{MAIL_FROM_ADDRESS}||'';
+        add_rule("from:$address",$root) if $address;
+        add_rule("pair:$name<$address>",$root) if $name && $address;
+    }
+}
+sub project {
+    my ($id,$sender)=@_;
+    my @keys;
+    if ($id =~ /--([a-z0-9.-]+)\.eml$/i) {
+        my $host=$1;
+        push @keys,"host:$host";
+        return undef if $host =~ /^faro-[a-f0-9]{16}\.test$/i && !$rules{"host:$host"};
+    }
+    if ($sender =~ /^"?([^"<>]*?)"?\s*<([^<>]+)>$/) {
+        push @keys,"pair:$1<$2>","from:$2";
+    } else { push @keys,"from:$sender" }
+    for my $key (@keys) {
+        my $hits=$rules{lc $key} or next;
+        return (keys %$hits)[0] if keys(%$hits)==1;
+    }
+    return undef;
+}
 if ($mode eq 'index'){
+    load_sites();
     my @list;
     for my $path (@ARGV){
         my $buf=read_file($path,65536);
@@ -57,7 +109,7 @@ if ($mode eq 'index'){
         my ($head)=split /\r?\n\r?\n/,$buf,2;
         my $h=headers($head);
         my ($id)=$path =~ m{([^/]+)$};
-        push @list,{id=>decoded($id,'UTF-8'),subject=>title($h->{subject})||'(Sin asunto)',sender=>title($h->{from}),recipient=>title($h->{to}),time=>0+((stat($path))[9]//0)};
+        push @list,{project=>project($id,title($h->{from})),id=>decoded($id,'UTF-8'),subject=>title($h->{subject})||'(Sin asunto)',sender=>title($h->{from}),recipient=>title($h->{to}),time=>0+((stat($path))[9]//0)};
     }
     print $json->encode(\@list);
     exit;

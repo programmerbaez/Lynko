@@ -27,7 +27,7 @@ pub fn start(dir: PathBuf, port: u16) -> io::Result<()> {
     });
     Ok(())
 }
-fn save(folder: &Path, data: &[u8]) -> io::Result<()> {
+fn save(folder: &Path, data: &[u8], tag: &str) -> io::Result<()> {
     let name = format!(
         "{}-{}",
         SystemTime::now()
@@ -40,13 +40,14 @@ fn save(folder: &Path, data: &[u8]) -> io::Result<()> {
     let mut f = OpenOptions::new().create_new(true).write(true).open(&tmp)?;
     f.write_all(data)?;
     f.sync_all()?;
-    fs::rename(tmp, folder.join(format!("{name}.eml")))
+    fs::rename(tmp, folder.join(format!("{name}{tag}.eml")))
 }
 fn session(mut s: TcpStream, folder: &Path) -> io::Result<()> {
     s.set_read_timeout(Some(Duration::from_secs(45)))?;
     s.set_write_timeout(Some(Duration::from_secs(10)))?;
     let mut r = BufReader::new(s.try_clone()?);
     s.write_all(b"220 Faro SMTP\r\n")?;
+    let mut tag = String::new();
     let (mut from, mut to) = (false, false);
     loop {
         let mut line = vec![];
@@ -63,6 +64,16 @@ fn session(mut s: TcpStream, folder: &Path) -> io::Result<()> {
             }
             "NOOP" => "250 OK",
             x if x.starts_with("EHLO ") || x.starts_with("HELO ") => {
+                let host = x[5..].trim();
+                tag.clear();
+                if host.len() <= 120
+                    && host.contains('.')
+                    && host
+                        .bytes()
+                        .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'-'))
+                {
+                    tag = format!("--{}", host.to_ascii_lowercase());
+                }
                 from = false;
                 to = false;
                 "250-Faro\r\n250-8BITMIME\r\n250 SIZE 10485760"
@@ -94,7 +105,7 @@ fn session(mut s: TcpStream, folder: &Path) -> io::Result<()> {
                 }
                 from = false;
                 to = false;
-                if save(folder, &msg).is_ok() {
+                if save(folder, &msg, &tag).is_ok() {
                     "250 Captured"
                 } else {
                     "451 Storage error"
@@ -113,12 +124,13 @@ fn capture() {
     let mut c = TcpStream::connect(listener.local_addr().unwrap()).unwrap();
     let folder = dir.clone();
     let t = thread::spawn(move || session(listener.accept().unwrap().0, &folder).unwrap());
-    c.write_all(b"EHLO test\r\nDATA\r\nMAIL FROM:<a@test>\r\nRCPT TO:<b@test>\r\nDATA\r\nSubject: Test\r\n\r\n..hello\r\n.\r\nQUIT\r\n").unwrap();
+    c.write_all(b"EHLO IE.test\r\nDATA\r\nMAIL FROM:<a@test>\r\nRCPT TO:<b@test>\r\nDATA\r\nSubject: Test\r\n\r\n..hello\r\n.\r\nQUIT\r\n").unwrap();
     let mut response = String::new();
     c.read_to_string(&mut response).unwrap();
     t.join().unwrap();
     assert!(response.contains("503") && response.contains("250 Captured"));
     let file = fs::read_dir(&dir).unwrap().next().unwrap().unwrap().path();
+    assert!(file.to_string_lossy().ends_with("--ie.test.eml"));
     assert_eq!(
         fs::read_to_string(file).unwrap(),
         "Subject: Test\r\n\r\n.hello\r\n"

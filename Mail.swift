@@ -2,9 +2,20 @@ import SwiftUI
 import AppKit
 import WebKit
 import Darwin
+import CryptoKit
+import UserNotifications
+
+extension Site {
+    var mailDomain:String {
+        let digest = SHA256.hash(data:Data(root.utf8))
+        let tag = digest.prefix(8).map { String(format:"%02x",$0) }.joined()
+        return "faro-" + tag + ".test"
+    }
+}
 
 struct Envelope:Decodable,Identifiable,Equatable {
     let id:String
+    let project:String?
     let subject:String
     let sender:String
     let recipient:String
@@ -23,6 +34,11 @@ private func mailData(_ mode:String,_ args:[String]) throws -> Data {
     let pipe = Pipe()
     task.executableURL = URL(fileURLWithPath:"/usr/bin/perl")
     task.arguments = [resources.appendingPathComponent("mail.pl").path,mode] + args
+    if mode == "index" {
+        var env = ProcessInfo.processInfo.environment
+        env["FARO_MAIL_SITES"] = settings.path
+        task.environment = env
+    }
     task.standardOutput = pipe
     task.standardInput = FileHandle.nullDevice
     task.standardError = FileHandle.nullDevice
@@ -40,6 +56,41 @@ final class MailStore:ObservableObject {
     private var observer:DispatchSourceFileSystemObject?
     private var scheduled:DispatchWorkItem?
     private var cache:[String:Envelope] = [:]
+    private var known:Set<String>?
+    @Published var requestedID:String?
+    @Published private(set) var assignments = UserDefaults.standard.dictionary(forKey:"mailAssignments") as? [String:String] ?? [:]
+    @Published var alerts = UserDefaults.standard.bool(forKey:"mailAlerts")
+    func setAlerts(_ value:Bool) {
+        alerts = value
+        UserDefaults.standard.set(value,forKey:"mailAlerts")
+        guard value else { return }
+        UNUserNotificationCenter.current().requestAuthorization(options:[.alert,.sound]) { allowed, err in
+            DispatchQueue.main.async {
+                if !allowed {
+                    self.setAlerts(false)
+                    self.error = err?.localizedDescription ?? "Permite las notificaciones de Faro en Preferencias del Sistema."
+                }
+            }
+        }
+    }
+    func assign(_ item:Envelope,to root:String?) {
+        assignments[item.id] = root
+        UserDefaults.standard.set(assignments,forKey:"mailAssignments")
+    }
+    private func notify(_ msg:Envelope,count:Int) {
+        guard alerts else { return }
+        let content = UNMutableNotificationContent()
+        let project = msg.project.map { URL(fileURLWithPath:$0).lastPathComponent } ?? "Sin asignar"
+        content.title = "Faro · " + project
+        content.body = count == 1 ? "Nuevo correo de prueba" : "\(count) correos nuevos"
+        content.sound = .default
+        content.userInfo = ["mail":msg.id]
+        content.threadIdentifier = project
+        let request = UNNotificationRequest(identifier:msg.id,content:content,trigger:nil)
+        UNUserNotificationCenter.current().add(request) { err in
+            if let err = err { self.fail(err) }
+        }
+    }
     init() {
         queue.async { [weak self] in
             guard let owner = self else { return }
@@ -83,8 +134,18 @@ final class MailStore:ObservableObject {
                 let batch = try JSONDecoder().decode([Envelope].self,from:data)
                 for item in batch { cache[item.id] = item }
             }
+            let fresh = known.map { ids.subtracting($0) } ?? Set<String>()
+            known = ids
             let sorted = cache.values.sorted { a,b in a.time == b.time ? a.id > b.id : a.time > b.time }
             DispatchQueue.main.async {
+                if self.assignments.keys.contains(where:{ !ids.contains($0) }) {
+                    self.assignments = self.assignments.filter { ids.contains($0.key) }
+                    UserDefaults.standard.set(self.assignments,forKey:"mailAssignments")
+                }
+                let arrivals = sorted.filter { fresh.contains($0.id) }
+                for group in Dictionary(grouping:arrivals,by:{ $0.project }).values {
+                    if let msg = group.first { self.notify(msg,count:group.count) }
+                }
                 if self.items != sorted { self.items = sorted }
                 if !self.opened.isSubset(of:ids) {
                     self.opened.formIntersection(ids)
@@ -126,9 +187,33 @@ struct MailPanel:View {
     @State private var selected:Envelope?
     @State private var config = false
     @State private var matches:[Envelope] = []
+    @State private var filter = "*"
+    @State private var counts:[String:Int] = [:]
+    private var site:Site? { model.sites.first { $0.root == filter } }
+    private func route(_ item:Envelope) -> String {
+        let key = store.assignments[item.id] ?? item.project ?? ""
+        return model.sites.contains(where:{ $0.root == key }) ? key : ""
+    }
+    private func reveal() {
+        guard let id = store.requestedID, let msg = store.items.first(where:{ $0.id == id }) else { return }
+        store.requestedID = nil
+        filter = route(msg)
+        config = false
+        search = ""
+        unread = false
+        selected = msg
+        store.mark(id,true)
+        update()
+    }
     private func update() {
+        var totals = [String:Int]()
+        for item in store.items { totals[route(item),default:0] += 1 }
+        counts = totals
+        if filter != "*" && !filter.isEmpty && site == nil { filter = "*" }
+        if let msg = selected, filter != "*", route(msg) != filter { selected = nil }
         let term = search.trimmingCharacters(in:.whitespacesAndNewlines)
         matches = store.items.filter { msg in
+            if filter != "*" && route(msg) != filter { return false }
             if unread && store.opened.contains(msg.id) { return false }
             if term.isEmpty { return true }
             return msg.subject.localizedCaseInsensitiveContains(term) ||
@@ -139,6 +224,7 @@ struct MailPanel:View {
     }
     var body:some View {
         VStack(spacing:0) {
+            projects
             toolbar
             if !model.smtp.isEmpty { Text(model.smtp).foregroundColor(.orange).padding(6) }
             if !store.error.isEmpty {
@@ -159,12 +245,30 @@ struct MailPanel:View {
                     }.frame(maxWidth:.infinity,maxHeight:.infinity)
                 }
             }
-        }.onAppear { update() }
+        }.onAppear { update(); reveal() }
+        .onChange(of:filter) { _ in update() }
+        .onChange(of:model.sites.map { $0.root }) { _ in update() }
+        .onChange(of:store.assignments) { _ in update() }
+        .onChange(of:store.requestedID) { _ in reveal() }
         .onChange(of:search) { _ in update() }
         .onChange(of:unread) { _ in update() }
-        .onChange(of:store.items) { _ in update() }
+        .onChange(of:store.items) { _ in update(); reveal() }
         .onChange(of:store.opened) { _ in if unread { update() } }
         .sheet(isPresented:$config) { settingsView }
+    }
+    private var projects:some View {
+        HStack {
+            Picker("Proyecto",selection:$filter) {
+                Text("Todos (\(store.items.count))").tag("*")
+                ForEach(model.sites) { s in
+                    Text("\(s.name) (\(counts[s.root] ?? 0))").tag(s.root)
+                }
+                Text("Sin asignar (\(counts[""] ?? 0))").tag("")
+            }.frame(maxWidth:330)
+            Spacer()
+            Toggle("Notificaciones",isOn:Binding(get:{ store.alerts },set:{ store.setAlerts($0) }))
+                .toggleStyle(.switch)
+        }.padding(.horizontal,12).padding(.top,10)
     }
     private var toolbar:some View {
         HStack {
@@ -181,24 +285,39 @@ struct MailPanel:View {
             LazyVStack(alignment:.leading,spacing:0) {
                 if matches.isEmpty { Text("Sin mensajes en esta vista").foregroundColor(.secondary).padding() }
                 ForEach(matches) { msg in
-                    MailRow(item:msg,active:selected?.id == msg.id,read:store.opened.contains(msg.id)) {
+                    MailRow(item:msg,project:model.sites.first(where:{ $0.root == route(msg) })?.name ?? "Sin asignar",active:selected?.id == msg.id,read:store.opened.contains(msg.id)) {
                         selected = msg
                         store.mark(msg.id,true)
+                    }.contextMenu {
+                        Button("Detectar automáticamente") { store.assign(msg,to:nil) }
+                        Button("Sin asignar") { store.assign(msg,to:"") }
+                        Divider()
+                        ForEach(model.sites) { s in
+                            Button("Asignar a " + s.name) { store.assign(msg,to:s.root) }
+                        }
                     }
                     Divider()
                 }
             }
         }.frame(width:254).background(Color.primary.opacity(0.025))
     }
+    private var configuration:String {
+        guard let s = site else { return mailConfig }
+        return mailConfig.components(separatedBy:"MAIL_FROM_ADDRESS=")[0] + "MAIL_EHLO_DOMAIN=" + s.mailDomain
+    }
     private var settingsView:some View {
         VStack(alignment:.leading,spacing:14) {
             Text("Correo de desarrollo").font(.title2.bold())
             Text("Reemplaza estas claves en tu .env local. Comprueba MAIL_URL y ejecuta php artisan config:clear.")
-            Text(mailConfig).font(.system(.body,design:.monospaced)).textSelection(.enabled).panel()
+            if let s = site {
+                Button("Copiar identificador de " + s.name) { copyText("MAIL_EHLO_DOMAIN=" + s.mailDomain) }
+                Text("Conserva tu remitente. Si el SMTP local ya funciona, solo agrega el identificador.")
+            }
+            Text(configuration).font(.system(.body,design:.monospaced)).textSelection(.enabled).panel()
             HStack {
-                Button("Copiar configuración") { copyText(mailConfig) }
+                Button("Copiar configuración") { copyText(configuration) }
                 Button("Enviar prueba") {
-                    Tools.shared.script("correo","test-mail.sh",[])
+                    Tools.shared.script("correo","test-mail.sh",[site?.mailDomain ?? "localhost"])
                     config = false
                 }.disabled(!model.smtp.isEmpty)
                 Spacer()
@@ -209,6 +328,7 @@ struct MailPanel:View {
 }
 struct MailRow:View {
     let item:Envelope
+    let project:String
     let active:Bool
     let read:Bool
     let select:()->Void
@@ -220,6 +340,7 @@ struct MailRow:View {
                     Text(item.subject).fontWeight(read ? .regular : .semibold).lineLimit(1)
                     Spacer()
                 }
+                Text(project).font(.caption).foregroundColor(.accentColor).lineLimit(1)
                 Text(item.sender).lineLimit(1).foregroundColor(.secondary)
                 Text(Date(timeIntervalSince1970:item.time),format:.dateTime.day().month().hour().minute()).font(.caption).foregroundColor(.secondary)
             }.padding(12).contentShape(Rectangle()).background(Color.blue.opacity(active ? 0.15 : 0))

@@ -1,6 +1,6 @@
 <img src="Resources/FaroMark.png" width="100" alt="Faro">
 
-# Faro 0.7.0 para macOS
+# Faro 0.8.0 para macOS
 
 Aplicación independiente para desarrollo local con Laravel. Rust gestiona PHP, SMTP y el protocolo DBGp. SwiftUI presenta el panel y controla las herramientas externas. Se incluyen el código y la biblioteca Intel comprimida en `Intel/libfaro.a.gz`. Al ejecutar `bash Compilar.command` se descomprime y se comprueba su SHA-256 automáticamente. No se distribuyen binarios de Herd.
 
@@ -22,9 +22,9 @@ Para comprobar el detector con ejecutables simulados usa `perl tests/php-resolve
 
 ## Actualizaciones desde GitHub
 
-La primera instalación de 0.7.0 requiere ejecutar `bash Compilar.command` una vez. Cierra la versión anterior antes de compilar. El panel Actualizaciones consulta https://api.github.com/repos/programmerbaez/Faro/releases/latest sin token. El botón Buscar ahora funciona bajo demanda. La consulta diaria es opcional y solo se realiza mientras Faro está abierto. La descarga e instalación requieren tu intervención.
+La primera instalación de 0.8.0 requiere ejecutar `bash Compilar.command` una vez. Cierra la versión anterior antes de compilar. El panel Actualizaciones consulta https://api.github.com/repos/programmerbaez/Faro/releases/latest sin token. El botón Buscar ahora funciona bajo demanda. La consulta diaria es opcional y solo se realiza mientras Faro está abierto. La descarga e instalación requieren tu intervención.
 
-Faro comprueba etiquetas estables con tres números, por ejemplo v0.7.1. Los commits a main, los borradores, las versiones preliminares y los ZIP de código fuente que genera GitHub no se instalan. Si no hay publicaciones, Faro lo indica. Cuando hay una versión superior, muestra las notas y el enlace. Selecciona Descargar y luego Instalar y reiniciar tras detener sitios, colas y servicios.
+Faro comprueba etiquetas estables con tres números, por ejemplo v0.8.1. Los commits a main, los borradores, las versiones preliminares y los ZIP de código fuente que genera GitHub no se instalan. Si no hay publicaciones, Faro lo indica. Cuando hay una versión superior, muestra las notas y el enlace. Selecciona Descargar y luego Instalar y reiniciar tras detener sitios, colas y servicios.
 
 El actualizador exige un ZIP de hasta 256 MiB del mismo repositorio, con el SHA-256 que informa GitHub. Revisa el identificador de aplicación, la arquitectura, la versión, el mínimo de macOS y la firma local. La firma ad hoc no autentica al responsable del proyecto. El SHA-256 procede del mismo servicio que aloja el archivo. Instala solo si confías en quien controla las publicaciones. No se omiten los controles de macOS.
 
@@ -32,10 +32,10 @@ El reemplazo usa permisos de usuario. Si la carpeta no admite escritura, se pued
 
 ### Preparar una publicación en tu Mac
 
-1. Para una futura actualización cambia CFBundleShortVersionString en Info.plist, por ejemplo a 0.7.1, e incrementa CFBundleVersion. El número de la biblioteca Rust es independiente.
+1. Para una futura actualización cambia CFBundleShortVersionString en Info.plist, por ejemplo a 0.8.1, e incrementa CFBundleVersion. El número de la biblioteca Rust es independiente.
 2. Ejecuta `bash Empaquetar.command` desde la carpeta del proyecto. Genera el ZIP de Faro.app y su archivo .sha256 en dist. No envía archivos a GitHub.
-3. En un repositorio con al menos un commit crea una publicación estable en https://github.com/programmerbaez/Faro/releases/new con la etiqueta v0.7.1. Adjunta el archivo exacto Faro-0.7.1-macOS-x86_64.zip para Intel. Para Apple Silicon genera y adjunta Faro-0.7.1-macOS-arm64.zip en un Mac de esa arquitectura. También se acepta un binario universal empaquetado con el sufijo universal. El .sha256 es para comprobación manual. Faro usa digest de la API. Marca la publicación como la más reciente.
-4. Desde Faro 0.7.0 pulsa Buscar ahora. La prueba local `perl tests/updates.pl` cubre la selección de paquetes sin publicar nada. El reemplazo y la apertura en Monterey requieren una prueba en macOS.
+3. En un repositorio con al menos un commit crea una publicación estable en https://github.com/programmerbaez/Faro/releases/new con la etiqueta v0.8.1. Adjunta el archivo exacto Faro-0.8.1-macOS-x86_64.zip para Intel. Para Apple Silicon genera y adjunta Faro-0.8.1-macOS-arm64.zip en un Mac de esa arquitectura. También se acepta un binario universal empaquetado con el sufijo universal. El .sha256 es para comprobación manual. Faro usa digest de la API. Marca la publicación como la más reciente.
+4. Desde Faro 0.8.0 pulsa Buscar ahora. La prueba local `perl tests/updates.pl` cubre la selección de paquetes sin publicar nada. El reemplazo y la apertura en Monterey requieren una prueba en macOS.
 
 ## Cambios en 0.5.0
 
@@ -115,3 +115,11 @@ En Linux se ejecutaron cinco pruebas con PHP 8.4 y Xdebug 3.4.5, incluida una pe
 Para repetir las pruebas de integración con PHP y Xdebug cargado usa `FARO_PHP=/opt/local/bin/php84 cargo test -- --include-ignored --test-threads=1`. Las pruebas ordinarias se ejecutan con `cargo test --locked`.
 
 Quedan por verificar en macOS la compilación y el enlace de SwiftUI, los permisos, la instalación con MacPorts, MySQL, PostgreSQL 16, el llavero, los túneles y la integración completa con tu proyecto Laravel. No se ha publicado ningún sitio durante las pruebas.
+
+## Correo por proyecto en Faro 0.8.0
+
+En Correo elige un sitio registrado para filtrar la bandeja. Faro captura los mensajes en 127.0.0.1, puerto 1025, sin reenviarlos a Internet. La clasificación es local y los archivos .eml originales se conservan. Las bandejas son filtros, no límites de acceso.
+
+- Faro compara el dominio SMTP con el del proyecto y después el nombre y la dirección del remitente con los valores del archivo .env. Si no hay una coincidencia única, revisa Sin asignar. Usa clic derecho sobre un mensaje para cambiar su proyecto. Pulsa recargar después de editar el .env.
+- Si varios sitios usan el mismo remitente, selecciona cada proyecto y abre SMTP y Laravel → Copiar identificador. Agrega o reemplaza la línea MAIL_EHLO_DOMAIN en el .env local y ejecuta `php artisan config:clear`. Reinicia Tinker y los trabajadores activos. Laravel debe usar MAIL_EHLO_DOMAIN como local_domain en config/mail.php. Si mueves la carpeta, vuelve a copiar el identificador.
+- Activa Notificaciones y concede permiso a Faro. Al recibir correo con la app abierta, incluso en segundo plano, el aviso muestra el proyecto y la cantidad sin revelar el contenido. Pulsa el aviso para abrir el mensaje más reciente del grupo. La primera lectura y la reindexación del historial no generan avisos.

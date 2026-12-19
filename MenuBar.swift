@@ -1,3 +1,4 @@
+import UserNotifications
 import AppKit
 import SwiftUI
 
@@ -103,7 +104,7 @@ private final class MenuAction:NSMenuItem {
     @objc func runAction(_ sender:Any?) { callback?() }
 }
 
-final class Delegate:NSObject,NSApplicationDelegate,NSMenuDelegate,NSWindowDelegate {
+final class Delegate:NSObject,NSApplicationDelegate,NSMenuDelegate,NSWindowDelegate,UNUserNotificationCenterDelegate {
     private let model = Model()
     private let updates = UpdateCenter()
     private let mailbox = MailStore()
@@ -118,6 +119,7 @@ final class Delegate:NSObject,NSApplicationDelegate,NSMenuDelegate,NSWindowDeleg
 
     func applicationDidFinishLaunching(_ notification:Notification) {
         NSApp.setActivationPolicy(.regular)
+        UNUserNotificationCenter.current().delegate = self
         let page = Binding<Int>(get:{ [weak self] in self?.model.page ?? 0 },
                                 set:{ [weak self] value in self?.model.page = value })
         let view = Dashboard(updates:updates,model:model,mailbox:mailbox,page:page)
@@ -150,6 +152,17 @@ final class Delegate:NSObject,NSApplicationDelegate,NSMenuDelegate,NSWindowDeleg
         updateTimer = Timer.scheduledTimer(withTimeInterval:3600,repeats:true) { [weak self] _ in self?.updates.automatic() }
     }
 
+    func userNotificationCenter(_ center:UNUserNotificationCenter,willPresent notification:UNNotification,withCompletionHandler done:@escaping (UNNotificationPresentationOptions)->Void) {
+        done([.banner,.sound])
+    }
+    func userNotificationCenter(_ center:UNUserNotificationCenter,didReceive response:UNNotificationResponse,withCompletionHandler done:@escaping ()->Void) {
+        let id = response.notification.request.content.userInfo["mail"] as? String
+        DispatchQueue.main.async {
+            self.mailbox.requestedID = id
+            self.show(4)
+            done()
+        }
+    }
     private func show(_ page:Int) {
         model.page = page
         if window?.isMiniaturized == true { window?.deminiaturize(nil) }

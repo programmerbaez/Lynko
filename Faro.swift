@@ -161,6 +161,7 @@ struct Dashboard: View {
             .onReceive(clock) { _ in
                 if NSApp.isActive && (page == 8 || page == 9 || page == 10) { tools.refresh() } }
             .onChange(of:model.sites.map { $0.id }) { ids in
+                mailbox.reload()
                 if let newID = ids.last, ids.count > previousCount {
                     query = ""
                     UserDefaults.standard.set(newID,forKey:"lastSite")
@@ -214,7 +215,7 @@ struct Dashboard: View {
             } else if page == 0 {
                 Button { page = 1; model.add(php) } label: { Label("Agregar sitio",systemImage:"plus") }.buttonStyle(.borderedProminent)
             } else if page == 4 {
-                Text("\(mailbox.items.count) mensajes").foregroundColor(.secondary)
+                Text(mailbox.items.count == 1 ? "1 mensaje" : "\(mailbox.items.count) mensajes").foregroundColor(.secondary)
             }
         }.padding(.horizontal,22).frame(height:58)
     }
