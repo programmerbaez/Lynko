@@ -1,0 +1,24 @@
+Subject: =?UTF-8?Q?Prueba_de_c=C3=B3digo?=
+From: demo@example.test
+To: Test <prueba@example.test>
+Content-Type: multipart/mixed; boundary="part"
+
+--part
+Content-Type: multipart/alternative; boundary=both
+
+--both
+Content-Type: text/plain; charset=utf-8
+Content-Transfer-Encoding: quoted-printable
+
+Faro funciona =C3=B1
+--both
+Content-Type: text/html
+
+<b>Hola</b>
+--both--
+--part
+Content-Type: application/octet-stream; name="archivo.txt"
+Content-Transfer-Encoding: base64
+
+SG9sYQ==
+--part--

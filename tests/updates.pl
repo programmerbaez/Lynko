@@ -1,0 +1,30 @@
+use strict;
+use warnings;
+use JSON::PP;
+use File::Temp qw(tempfile);
+use Test::More;
+sub check {
+    my ($version,$tag,$arch,$override,$asset)=@_;
+    my $v=$tag; $v=~s/^v//;
+    my $name="Faro-$v-macOS-$arch.zip";
+    my $release={tag_name=>$tag,assets=>[{name=>$name,state=>'uploaded',size=>1024,digest=>'sha256:'.('f'x64),browser_download_url=>"https://github.com/programmerbaez/Faro/releases/download/$tag/$name",%$asset}],%$override};
+    my ($fh,$path)=tempfile(UNLINK=>1);
+    print $fh encode_json($release);
+    close $fh;
+    open my $out,'-|',$^X,'Resources/releases.pl',$version,'x86_64',$path or die "$!";
+    local $/;
+    return decode_json(<$out>);
+}
+my $new=check('0.6.0','v0.10.0','x86_64',{},{});
+is($new->{state},'ready','numeric tag');
+is($new->{digest},'f'x64,'digest');
+is(check('0.6.0','0.6.0','x86_64',{},{})->{state},'current','equal');
+is(check('0.6.0','v0.5.0','x86_64',{},{})->{state},'current','older');
+is(check('0.6.0','v0.7.0','arm64',{},{})->{state},'missing','architecture');
+is(check('0.6.0','v0.7.0','universal',{},{})->{state},'ready','universal');
+is(check('0.6.0','v0.7.0','x86_64',{draft=>1},{})->{state},'empty','draft');
+is(check('0.6.0','v0.7.0','x86_64',{prerelease=>1},{})->{state},'empty','prerelease');
+is(check('0.6.0','v0.7.0','x86_64',{},{digest=>undef})->{state},'missing','no digest');
+is(check('0.6.0','v0.7.0','x86_64',{},{browser_download_url=>'https://example.org/a'})->{state},'missing','wrong origin');
+is(check('0.6.0','v0.7.0-dev','x86_64',{},{})->{state},'error','bad tag');
+done_testing();

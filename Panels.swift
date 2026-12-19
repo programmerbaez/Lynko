@@ -1,0 +1,247 @@
+import SwiftUI
+import AppKit
+
+struct ExtraPanels: View {
+    @ObservedObject var tools:Tools
+    @ObservedObject var model:Model
+    @Binding var php:String
+    let page:Int
+    @AppStorage("nodePath") var node = "/opt/local/bin/node"
+    @State private var showOutput = false
+    @State var line = "1"
+    @State var source = ""
+    var body:some View {
+        VStack(alignment:.leading,spacing:14) {
+            switch page {
+            case 2: runtimes
+            case 3: databases
+            case 6: javascript
+            case 7: domains
+            case 8: tunnels
+            case 9: captures
+            case 10: debugging
+            case 11: integrations
+            case 12: shortcuts
+            default: EmptyView()
+            }
+            if !tools.selectedLog.isEmpty {
+                Divider()
+                DisclosureGroup("Salida de " + tools.selectedLog,isExpanded:$showOutput) {
+                    if showOutput { ToolOutput(file:tools.log(tools.selectedLog)).id(tools.selectedLog) }
+                    Button("Abrir registro") { NSWorkspace.shared.open(tools.log(tools.selectedLog)) }
+                }
+            }
+        }
+    }
+    func output(_ text:String) -> some View {
+        ScrollView {
+            Text(text.isEmpty ? "Sin salida todavía" : text).font(.system(.caption,design:.monospaced)).textSelection(.enabled).frame(maxWidth:.infinity,alignment:.leading)
+        }.frame(height:180).padding(8).background(Color.secondary.opacity(0.08)).cornerRadius(8)
+    }
+    var runtimes: some View {
+        RuntimeTable(kind:"php",selection:$php,tools:tools).id("php")
+    }
+    var nodeTable: some View {
+        RuntimeTable(kind:"node",selection:$node,tools:tools).id("node")
+    }
+    var databases:some View {
+        VStack(alignment:.leading,spacing:12) {
+            Text("Bases de datos locales").font(.headline)
+            Text("La primera ejecución crea datos privados y credenciales nuevas. Copia la configuración solo cuando el registro indique que está listo.")
+            database("MySQL 8","mysql","mysql8",13306)
+            database("PostgreSQL 16","postgres","postgresql16",15432)
+            database("Redis","redis","redis",16379)
+            Divider()
+            Text("Colas Laravel").font(.headline)
+        }
+    }
+    func database(_ title:String,_ key:String,_ package:String,_ port:Int) -> some View {
+        GroupBox {
+            VStack(alignment:.leading) {
+                Text("\(title)  ·  127.0.0.1:\(port)").font(.headline)
+                HStack {
+                    Button("Instalar") { tools.install(package) }.disabled(tools.active(key))
+                    Button(tools.active(key) ? "Detener" : "Iniciar") {
+                        if tools.active(key) { tools.stop(key) } else { tools.script(key,"service.sh",[key]) }
+                    }
+                    Button("Copiar .env") {
+                        if let text = try? String(contentsOf:local(key + "/laravel.env"),encoding:.utf8) {
+                            copyText(text); tools.status = "Configuración con contraseña copiada al portapapeles"
+                        } else { tools.status = "Inicia el servicio y consulta el registro" }
+                    }
+                    Button("Registro") { tools.selectedLog = key }
+                }
+            }.frame(maxWidth:.infinity,alignment:.leading).padding(6)
+        }
+    }
+    var javascript:some View {
+        VStack(alignment:.leading,spacing:12) {
+            nodeTable
+            VStack(alignment:.leading,spacing:12) {
+            Text("Scripts por proyecto").font(.headline)
+            if model.sites.isEmpty { Text("Agrega un sitio para ejecutar sus scripts.").foregroundColor(.secondary) }
+            Text("Usa una carpeta con node y npm. Los scripts del proyecto se ejecutan con tus permisos.")
+            ForEach(model.sites) { s in
+                let key = "node-\(s.port)"
+                Text(s.name).font(.headline)
+                HStack {
+                    ForEach(["install","dev","build"],id:\.self) { task in
+                        Button(task == "install" ? "npm install" : "npm run " + task) {
+                            tools.script(key,"node.sh",[node,task],s.root)
+                        }.disabled(tools.active(key))
+                    }
+                    Button("Detener") { tools.stop(key) }.disabled(!tools.active(key))
+                    Button("Salida") { tools.selectedLog = key }
+                }
+            }
+            }.panel()
+        }
+    }
+    var domains:some View {
+        VStack(alignment:.leading,spacing:12) {
+            Text("HTTPS local con Caddy").font(.headline)
+            Text("Agrega el dominio, inicia PHP y HTTPS, y autoriza la raíz local si quieres que el navegador confíe en ella. Reinicia HTTPS si cambia la lista de sitios.")
+            HStack {
+                Button("Instalar Caddy") { tools.install("caddy") }
+                Button(tools.active("https") ? "Detener HTTPS" : "Iniciar HTTPS") {
+                    if tools.active("https") { tools.stop("https") } else { tools.proxy(model.sites) }
+                }
+                Button("Confiar en la raíz…") { tools.trust() }
+            }
+            ForEach(model.sites) { s in
+                Divider()
+                Text(s.secure).textSelection(.enabled)
+                HStack {
+                    Button("Agregar dominio…") { tools.hosts(s,true) }
+                    Button("Retirar…") { tools.hosts(s,false) }
+                    Button("Abrir HTTPS") { NSWorkspace.shared.open(URL(string:s.secure)!) }
+                    Button("Abrir HTTP") { NSWorkspace.shared.open(URL(string:"http://\(s.host):\(s.port)")!) }
+                }
+            }
+        }
+    }
+    var tunnels:some View {
+        VStack(alignment:.leading,spacing:12) {
+            Button("Instalar cloudflared") { tools.install("cloudflared") }
+            Text("Un túnel permite acceso público al sitio completo. Usa datos de prueba, autenticación y APP_DEBUG=false. No compartas herramientas de administración.")
+            ForEach(model.sites) { s in
+                let key = "tunnel-\(s.port)"
+                HStack {
+                    Text(s.name)
+                    Button(tools.active(key) ? "Cerrar túnel" : "Publicar temporalmente…") {
+                        if tools.active(key) { tools.stop(key) }
+                        else if confirm("¿Publicar " + s.name + " en Internet?","El sitio estará accesible mediante Cloudflare sin protección adicional hasta que cierres el túnel.") {
+                            tools.start(key,"/usr/bin/env",["cloudflared","tunnel","--no-autoupdate","--url",s.url])
+                        }
+                    }.disabled(!tools.active(key) && (!model.running.contains(s.port) || s.debugEnabled || s.dumpsEnabled))
+                }
+                if tools.active(key) {
+                    let url = tools.tunnelURL(key)
+                    Text(url.isEmpty ? "Solicitando URL…" : url).textSelection(.enabled)
+                    if !url.isEmpty { Button("Copiar enlace") { copyText(url) } }
+                }
+            }
+            Text("Para publicar, inicia el sitio con Dumps y Xdebug desactivados.")
+        }
+    }
+    func flag(_ s:Site,_ debug:Bool) -> some View {
+        let key = (debug ? "debug." : "dumps.") + s.root
+        return Toggle(s.name,isOn:Binding(get:{ UserDefaults.standard.bool(forKey:key) },set:{ value in
+            UserDefaults.standard.set(value,forKey:key); tools.refresh()
+        })).disabled(model.running.contains(s.port) || model.running.contains(s.worker))
+    }
+    var captures:some View {
+        VStack(alignment:.leading,spacing:12) {
+            Text("Detén PHP y la cola para cambiar la captura. Usa faro_dump($valor) o dump() si el framework conserva el manejador de Symfony. Los datos se guardan localmente.")
+            ForEach(model.sites) { s in
+                let file = URL(fileURLWithPath:s.log + ".dump")
+                flag(s,false)
+                output(tailText(file))
+                HStack {
+                    Button("Copiar ejemplo") { copyText("faro_dump(['estado' => 'OK']);") }
+                    Button("Limpiar vista") { try? Data().write(to:file,options:.atomic); tools.refresh() }
+                }
+            }
+        }
+    }
+    var debugging:some View {
+        VStack(alignment:.leading,spacing:10) {
+            Text("Instala Xdebug desde PHP. Activa el sitio detenido, inicia PHP y escucha antes de abrir una petición. El navegador esperará mientras inspeccionas la sesión.")
+            ForEach(model.sites) { s in
+                HStack {
+                    flag(s,true)
+                    Button("Abrir con disparador") { NSWorkspace.shared.open(URL(string:s.url + "/?XDEBUG_TRIGGER=Faro")!) }
+                        .disabled(!tools.listening || !model.running.contains(s.port) || !s.debugEnabled)
+                }
+            }
+            HStack {
+                Button(tools.listening ? "Escuchando en 9003" : "Escuchar") { tools.debugger("listen") }.disabled(tools.listening)
+                Button("Archivo PHP…") { if let file = choose(false) { source = file } }
+                TextField("Línea",text:$line).frame(width:60)
+                Button("Añadir punto") {
+                    if let n = Int(line), n > 0, !source.isEmpty {
+                        tools.debugger("breakpoint_set -t line -f " + URL(fileURLWithPath:source).absoluteString + " -n \(n)")
+                    }
+                }
+            }
+            Text(source).lineLimit(1)
+            HStack {
+                Button("Continuar") { tools.debugger("run") }
+                Button("Entrar") { tools.debugger("step_into") }
+                Button("Avanzar") { tools.debugger("step_over") }
+                Button("Salir") { tools.debugger("step_out") }
+            }
+            HStack {
+                Button("Pila") { tools.debugger("stack_get") }
+                Button("Variables") { tools.debugger("context_get") }
+                Button("Desconectar") { tools.debugger("detach") }
+                Button("Limpiar") { tools.debugger("clear") }
+            }
+            output(message(debug_action("view")))
+        }
+    }
+    var integrations:some View {
+        VStack(alignment:.leading,spacing:12) {
+            Button("Diagnóstico del entorno") { tools.script("diagnostico","diagnostics.sh",[php]) }
+            Button("Abrir datos de Faro") { NSWorkspace.shared.open(dataDir) }
+            ForEach(model.sites) { s in
+                Text(s.name).font(.headline)
+                HStack {
+                    ForEach(["Visual Studio Code","Terminal","PhpStorm"],id:\.self) { app in
+                        Button(app) { tools.start("open","/usr/bin/open",["-a",app,s.root]) }
+                    }
+                    Button("Rutas") { tools.start("artisan","/usr/bin/env",[s.php,"artisan","route:list"],s.root) }
+                }
+                Button("Limpiar configuración Laravel") { tools.start("artisan","/usr/bin/env",[s.php,"artisan","config:clear"],s.root) }
+            }
+        }
+    }
+    var shortcuts:some View {
+        VStack(alignment:.leading,spacing:14) {
+            Text("Atajos dentro de Faro").font(.headline)
+            Text("⌘N   Agregar sitio\n⌘1   General\n⌘2   Sitios\n⌘3   PHP\n⌘4   Servicios\n⌘5   Correo\n⌘6   Registros\n⌘7   Node\n⌘8   Dominios\n⌘9   Expose\n⇧⌘D   Depurador\n⇧⌘M   Dumps\n⇧⌘I   Integraciones").lineSpacing(8)
+        }
+    }
+}
+
+private struct ToolOutput:View {
+    let file:URL
+    @State private var value = ""
+    @State private var reading = false
+    private func load() {
+        guard !reading else { return }
+        reading = true
+        DispatchQueue.global(qos:.utility).async {
+            let text = tailText(file)
+            DispatchQueue.main.async {
+                if value != text { value = text }
+                reading = false
+            }
+        }
+    }
+    var body:some View {
+        ScrollView { Text(value).font(.system(.caption,design:.monospaced)).textSelection(.enabled) }
+            .frame(height:180).onAppear { load() }
+            .onReceive(Timer.publish(every:2,on:.main,in:.default).autoconnect()) { _ in load() }
+    }
+}

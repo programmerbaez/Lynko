@@ -3,3 +3,4 @@ target/
 dist/
 Compilacion.log
 Diagnostico.txt
+/Intel/libfaro.a
