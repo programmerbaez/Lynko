@@ -21,3 +21,27 @@ die unless $m->[1]{items}[0]{version} eq "22.10.0" && $m->[1]{items}[2]{path} =~
 die unless $a->[0]{items}[0]{method} eq "node" && $a->[1]{items}[0]{method} eq "";
 print "OK: versiones, arquitectura, Monterey, instalación privada y rutas con espacios\n";
 ' "$root/monterey" "$root/arm"
+
+mkdir -p "$base/php/8.3.12/bin" "$root/hung"
+printf '#!/bin/bash\nexec sleep 45\n' > "$root/hung/php"
+printf '#!/bin/bash\n[[ "$1" == "-n" ]] || exit 1\necho "PHP 8.3.12 (cli)"\n' > "$base/php/8.3.12/bin/php"
+chmod +x "$root/hung/php" "$base/php/8.3.12/bin/php"
+printf '{"8.4.1":{"source":[{"filename":"php-8.4.1.tar.gz","sha256":"%064d"}]}}' 1 > "$base/catalog/php8.json"
+SECONDS=0
+perl Resources/catalog.pl php preview x64 12.7.6 "$root/hung/php" > "$root/php"
+(( SECONDS < 7 ))
+perl -MJSON::PP -0777 -e '
+my $c=decode_json(<>);
+die unless $c->{warning}=~/Tiempo agotado/;
+my %by=map { $_->{branch}=>$_->{items}[0] } @{$c->{rows}};
+die unless $by{"8.3"}{path}=~/8\.3\.12\/bin\/php$/ && $by{"8.4"}{method} eq "source";
+print "OK: PHP bloqueado, caché y detección sin php.ini\n";
+' "$root/php"
+# Simulate a network failure without external connections.
+sed 's|/usr/bin/curl|/usr/bin/false|g' Resources/catalog.pl > "$root/offline.pl"
+perl "$root/offline.pl" php online x64 12.7.6 "" > "$root/offline"
+perl -MJSON::PP -0777 -e '
+my $c=decode_json(<>);
+die unless $c->{warning} && grep { $_->{branch} eq "8.4" } @{$c->{rows}};
+print "OK: caché disponible sin conexión\n";
+' "$root/offline"

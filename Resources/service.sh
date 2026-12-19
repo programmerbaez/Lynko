@@ -7,6 +7,7 @@ base="$HOME/Library/Application Support/Faro"
 case "${1:-}" in mysql|postgres|redis) ;; *) exit 64;; esac
 mkdir -p "$base/$1"
 cd "$base/$1"
+rm -f service.pid
 secret() {
   if [[ ! -s "$1" ]]; then
     [[ ! -e data ]] || { echo "Falta $1. Restaura tu copia de seguridad."; exit 1; }
@@ -43,6 +44,7 @@ SQL
   fi
   [[ -f ready ]] || { echo "Inicialización incompleta. No se abrirá el puerto."; exit 1; }
   printf 'DB_CONNECTION=mysql\nDB_HOST=127.0.0.1\nDB_PORT=13306\nDB_DATABASE=faro\nDB_USERNAME=faro\nDB_PASSWORD=%s\n' "$pw" > laravel.env
+  printf "%s" "$$" > service.pid
   exec "$bin/mysqld" "${opts[@]}" --bind-address=127.0.0.1 --port=13306 --skip-name-resolve
   ;;
 postgres)
@@ -52,11 +54,13 @@ postgres)
     "$bin/initdb" -D data -U faro --pwfile=password --auth=scram-sha-256 --encoding=UTF8 --locale=C
   fi
   printf 'DB_CONNECTION=pgsql\nDB_HOST=127.0.0.1\nDB_PORT=15432\nDB_DATABASE=postgres\nDB_USERNAME=faro\nDB_PASSWORD=%s\n' "$pw" > laravel.env
+  printf "%s" "$$" > service.pid
   exec "$bin/postgres" -D data -h 127.0.0.1 -p 15432 -c unix_socket_directories=
   ;;
 redis)
   printf 'bind 127.0.0.1\nport 16379\nprotected-mode yes\nrequirepass %s\nappendonly yes\ndaemonize no\n' "$pw" > redis.conf
   printf 'REDIS_HOST=127.0.0.1\nREDIS_PORT=16379\nREDIS_PASSWORD=%s\n' "$pw" > laravel.env
+  printf "%s" "$$" > service.pid
   exec redis-server "$PWD/redis.conf"
   ;;
 esac

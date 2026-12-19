@@ -108,7 +108,7 @@ final class UpdateCenter:ObservableObject {
         status = release?.message ?? ""
         DispatchQueue.global(qos:.utility).async { try? fm.removeItem(at:dir) }
     }
-    func install() {
+    func install(_ model:Model) {
         guard !busy, let folder = staged, let digest = release?.digest else { return }
         let current = Bundle.main.bundleURL
         let next = folder.appendingPathComponent("unpacked/Lynko.app")
@@ -118,7 +118,20 @@ final class UpdateCenter:ObservableObject {
             NSWorkspace.shared.activateFileViewerSelecting([next])
             return
         }
-        guard confirm("Instalar y reiniciar Lynko","Se cerrará la aplicación y se guardará una copia anterior en la misma carpeta. El paquete proviene de GitHub (programmerbaez). La firma local no acredita la identidad del autor.") else { return }
+        guard confirm("Instalar y reiniciar Lynko","Se detendrán los sitios, colas, túneles, Node.js y servicios de Lynko. Se cerrará la aplicación y se guardará una copia anterior en la misma carpeta. El paquete proviene de GitHub (programmerbaez). La firma local no acredita la identidad del autor.") else { return }
+        busy = true
+        status = "Preparando el cierre de los servicios…"
+        Tools.shared.prepareForUpdate(model,progress:{ self.status = $0 }) { problem in
+            if let reason = problem {
+                self.busy = false
+                self.status = reason
+                return
+            }
+            self.status = "Instalando y reiniciando Lynko…"
+            self.replace(folder,current,next,digest)
+        }
+    }
+    private func replace(_ folder:URL,_ current:URL,_ next:URL,_ digest:String) {
         do {
             let helper = folder.appendingPathComponent(UUID().uuidString + ".sh")
             if !fm.fileExists(atPath:helper.path) {
@@ -137,13 +150,13 @@ final class UpdateCenter:ObservableObject {
             try process.run()
             busy = true
             NSApp.terminate(nil)
-        } catch { failed(error) }
+        } catch { Tools.shared.updating = false; failed(error) }
     }
 }
 
 struct UpdatesPanel:View {
     @ObservedObject var center:UpdateCenter
-    let activeJobs:Bool
+    let model:Model
     @AppStorage("autoUpdates") private var auto = false
     var body:some View {
         VStack(alignment:.leading,spacing:14) {
@@ -178,11 +191,11 @@ struct UpdatesPanel:View {
             }
             if let folder = center.staged {
                 HStack {
-                    Button("Instalar y reiniciar…") { center.install() }.buttonStyle(.borderedProminent).disabled(activeJobs || center.busy)
+                    Button("Instalar y reiniciar…") { center.install(model) }.buttonStyle(.borderedProminent).disabled(center.busy)
                     Button("Mostrar descarga") { NSWorkspace.shared.open(folder.appendingPathComponent("unpacked")) }
                     Button("Descartar") { center.discard() }
                 }
-                if activeJobs { Text("Detén los sitios, las colas y los servicios antes de instalar.").foregroundColor(.orange) }
+                Text("Al confirmar, Lynko detendrá los procesos que inició y se reiniciará automáticamente.").foregroundColor(.secondary)
             }
         }
     }

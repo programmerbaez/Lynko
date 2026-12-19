@@ -1,6 +1,6 @@
 <img src="Resources/LynkoMark.png" width="100" alt="Lynko">
 
-# Lynko 0.9.1 para macOS
+# Lynko 0.9.2 para macOS
 
 **Local development, simplified.**
 
@@ -20,15 +20,17 @@ El icono monocromático del gato aparece en la barra superior de macOS. Cerrar l
 
 ## Selección de PHP
 
+El catálogo muestra primero la caché y los ejecutables locales. Consulta las ramas de PHP en paralelo y limita la espera de MacPorts y de cada ejecutable. Si falla la red, usa Actualizar catálogo para reintentar.
+
 Los sitios guardados con el nombre genérico php entran en modo Automático. Lynko prueba primero tu selección global y busca PHP CLI en sus instalaciones privadas, Herd, MacPorts y las demás rutas conocidas. La comprobación se hace en segundo plano. No hace falta desvincular el proyecto. Si una ruta fijada dejó de funcionar, selecciona Sitios → General → Versión de PHP → Automático o elige el ejecutable correcto. Después de iniciar verás la ruta utilizada.
 
 Para comprobar el detector con ejecutables simulados usa `perl tests/php-resolver.pl`.
 
 ## Actualizaciones desde GitHub
 
-La primera instalación de 0.9.1 requiere ejecutar `bash Compilar.command` una vez. Cierra la versión anterior antes de compilar. El panel Actualizaciones consulta https://api.github.com/repos/programmerbaez/Lynko/releases/latest sin token y sigue hasta cinco redirecciones HTTPS. El botón Buscar ahora funciona bajo demanda. La consulta diaria es opcional y solo se realiza mientras Lynko está abierto. La descarga e instalación requieren tu intervención.
+La primera instalación de 0.9.2 requiere ejecutar `bash Compilar.command` una vez. Cierra la versión anterior antes de compilar. El panel Actualizaciones consulta https://api.github.com/repos/programmerbaez/Lynko/releases/latest sin token y sigue hasta cinco redirecciones HTTPS. El botón Buscar ahora funciona bajo demanda. La consulta diaria es opcional y solo se realiza mientras Lynko está abierto. La descarga e instalación requieren tu intervención.
 
-Lynko comprueba etiquetas estables con tres números, por ejemplo v0.9.2. Los commits a main, los borradores, las versiones preliminares y los ZIP de código fuente que genera GitHub no se instalan. Si no hay publicaciones, Lynko lo indica. Cuando hay una versión superior, muestra las notas y el enlace. Selecciona Descargar y luego Instalar y reiniciar tras detener sitios, colas y servicios.
+Lynko comprueba etiquetas estables con tres números, por ejemplo v0.9.3. Los commits a main, los borradores, las versiones preliminares y los ZIP de código fuente que genera GitHub no se instalan. Si no hay publicaciones, Lynko lo indica. Cuando hay una versión superior, muestra las notas y el enlace. Selecciona Descargar y luego Instalar y reiniciar para confirmar. Lynko detiene los sitios, las colas y los servicios que gestiona. Si una instalación o inicialización sigue en curso después de 60 segundos o un proceso tarda más de 30 segundos en cerrar, conserva la descarga y permite reintentar.
 
 El actualizador exige un ZIP de hasta 256 MiB del mismo repositorio, con el SHA-256 que informa GitHub. Revisa el identificador de aplicación, la arquitectura, la versión, el mínimo de macOS y la firma local. La firma ad hoc no autentica al responsable del proyecto. El SHA-256 procede del mismo servicio que aloja el archivo. Instala solo si confías en quien controla las publicaciones. No se omiten los controles de macOS.
 
@@ -36,10 +38,10 @@ El reemplazo usa permisos de usuario. Si la carpeta no admite escritura, se pued
 
 ### Preparar una publicación en tu Mac
 
-1. Para una futura actualización cambia CFBundleShortVersionString en Info.plist, por ejemplo a 0.9.2, e incrementa CFBundleVersion. El número de la biblioteca Rust es independiente.
+1. Para una futura actualización cambia CFBundleShortVersionString en Info.plist, por ejemplo a 0.9.3, e incrementa CFBundleVersion. El número de la biblioteca Rust es independiente.
 2. Ejecuta `bash Empaquetar.command` desde la carpeta del proyecto. Genera el ZIP de Lynko.app y su archivo .sha256 en dist. No envía archivos a GitHub.
-3. En un repositorio con al menos un commit crea una publicación estable en https://github.com/programmerbaez/Lynko/releases/new con la etiqueta v0.9.2. Adjunta el archivo exacto Lynko-0.9.2-macOS-x86_64.zip para Intel. Para Apple Silicon genera y adjunta Lynko-0.9.2-macOS-arm64.zip en un Mac de esa arquitectura. También se acepta un binario universal empaquetado con el sufijo universal. El .sha256 es para comprobación manual. Lynko usa digest de la API. Marca la publicación como la más reciente.
-4. Desde Lynko 0.9.1 pulsa Buscar ahora. La prueba local `perl tests/updates.pl` cubre la selección de paquetes sin publicar nada. El reemplazo y la apertura en Monterey requieren una prueba en macOS.
+3. En un repositorio con al menos un commit crea una publicación estable en https://github.com/programmerbaez/Lynko/releases/new con la etiqueta v0.9.3. Adjunta el archivo exacto Lynko-0.9.3-macOS-x86_64.zip para Intel. Para Apple Silicon genera y adjunta Lynko-0.9.3-macOS-arm64.zip en un Mac de esa arquitectura. También se acepta un binario universal empaquetado con el sufijo universal. El .sha256 es para comprobación manual. Lynko usa digest de la API. Marca la publicación como la más reciente.
+4. Desde Lynko 0.9.2 pulsa Buscar ahora. La prueba local `perl tests/updates.pl` cubre la selección de paquetes sin publicar nada. El reemplazo y la apertura en Monterey requieren una prueba en macOS.
 
 ## Cambios en 0.5.0
 

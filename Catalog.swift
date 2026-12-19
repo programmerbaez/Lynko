@@ -48,38 +48,56 @@ final class Catalog:ObservableObject {
     }
     @Published var note = ""
     @Published var loading = false
+    private func read(_ name:String,_ mode:String,_ selected:String) throws -> Listing {
+        let task = Process()
+        let file = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try Data().write(to:file,options:.withoutOverwriting)
+        defer { try? fm.removeItem(at:file) }
+        let output = try FileHandle(forWritingTo:file)
+        defer { try? output.close() }
+        task.executableURL = URL(fileURLWithPath:"/usr/bin/perl")
+        task.arguments = [resources.appendingPathComponent("catalog.pl").path,name,mode,runtimeArch,runtimeOS,selected]
+        task.standardOutput = output
+        task.standardError = FileHandle.nullDevice
+        task.standardInput = FileHandle.nullDevice
+        try task.run()
+        let deadline = ProcessInfo.processInfo.systemUptime + (mode == "preview" ? 7.0 : 26.0)
+        while task.isRunning {
+            if ProcessInfo.processInfo.systemUptime >= deadline {
+                task.terminate()
+                throw URLError(.timedOut)
+            }
+            Thread.sleep(forTimeInterval:0.05)
+        }
+        guard task.terminationStatus == 0 else { throw CocoaError(.fileReadCorruptFile) }
+        return try JSONDecoder().decode(Listing.self,from:Data(contentsOf:file))
+    }
+    private func display(_ listing:Listing) {
+        rows = listing.rows
+        filterRows(query,onlyAvailable)
+        note = listing.warning
+    }
     func fetch(_ name:String,_ mode:String,_ selected:String) {
         if loading { if mode == "local" { pending = true }; return }
         if mode == "auto" && Date().timeIntervalSince(lastFetch) < 60 { return }
+        let preview = rows.isEmpty && mode != "local"
         loading = true
         note = ""
         DispatchQueue.global(qos:.utility).async {
-            let task = Process()
-            let pipe = Pipe()
-            task.executableURL = URL(fileURLWithPath:"/usr/bin/perl")
-            task.arguments = [resources.appendingPathComponent("catalog.pl").path,name,mode,runtimeArch,runtimeOS,selected]
-            task.standardOutput = pipe
-            task.standardError = FileHandle.nullDevice
-            task.standardInput = FileHandle.nullDevice
-            do {
-                try task.run()
-                let data = pipe.fileHandleForReading.readDataToEndOfFile()
-                task.waitUntilExit()
-                let listing = try JSONDecoder().decode(Listing.self,from:data)
-                DispatchQueue.main.async {
-                    self.rows = listing.rows
-                    self.lastFetch = Date()
-                    self.filterRows(self.query,self.onlyAvailable)
-                    self.note = listing.warning
-                    self.loading = false
-                    if self.pending { self.pending = false; self.fetch(name,"local",selected) }
+            if preview, let cached = try? self.read(name,"preview",selected) {
+                DispatchQueue.main.async { self.display(cached) }
+            }
+            let result = Result { try self.read(name,mode,selected) }
+            DispatchQueue.main.async {
+                switch result {
+                case .success(let listing):
+                    self.display(listing)
+                    if mode != "local" && listing.warning.isEmpty { self.lastFetch = Date() }
+                case .failure(let error):
+                    self.note = "No se pudo actualizar el catálogo. " + error.localizedDescription + " Pulsa Actualizar catálogo para reintentar."
                 }
-            } catch {
-                DispatchQueue.main.async {
-                    self.note = "No se pudo leer el catálogo. " + error.localizedDescription
-                    self.loading = false
-                    if self.pending { self.pending = false; self.fetch(name,"local",selected) }
-                }
+                self.loading = false
+                if self.pending { self.pending = false; self.fetch(name,"local",selected) }
             }
         }
     }
@@ -107,7 +125,7 @@ struct RuntimeTable:View {
             header
             controls
             if !catalog.note.isEmpty { Text(catalog.note).font(.caption).foregroundColor(.orange) }
-            if catalog.loading { ProgressView().controlSize(.small) }
+            if catalog.loading { ProgressView("Actualizando versiones de " + title + "…").controlSize(.small) }
             if busy { Text("Operación en curso. Consulta la salida antes de cerrar Lynko.").foregroundColor(.secondary) }
             table
             footer
@@ -149,7 +167,7 @@ struct RuntimeTable:View {
             if catalog.visible.isEmpty && !catalog.loading { Text("Sin resultados. Revisa el filtro o actualiza el catálogo.").padding(12) }
             ForEach(displayed) { branch in
                 ReleaseLine(kind:kind,row:branch,selection:$selection,tools:tools)
-                    .disabled(busy || catalog.loading)
+                    .disabled(busy)
                 Divider()
             }
             if lastBatch > 0 { paging }

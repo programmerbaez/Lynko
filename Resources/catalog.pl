@@ -6,6 +6,9 @@ use JSON::PP;
 use File::Path qw(make_path);
 use File::Basename qw(dirname);
 use File::Spec;
+use File::Temp qw(tempfile);
+use POSIX qw(_exit WNOHANG);
+use Time::HiRes qw(time sleep);
 umask 0077;
 my ($kind,$mode,$arch,$os,$active)=@ARGV;
 die "Argumentos inválidos" unless $kind =~ /^(node|php)$/ && $arch =~ /^(x64|arm64)$/;
@@ -21,21 +24,66 @@ sub read_json {
     local $/;
     return eval { $json->decode(<$fh>) };
 }
+# Never wait on a pipe held open by a PHP extension or a MacPorts child.
+sub probe {
+    my ($seconds,@cmd)=@_;
+    return '' if $seconds <= 0;
+    my ($out,$path)=tempfile(UNLINK=>1);
+    my $pid=fork();
+    return '' unless defined $pid;
+    if (!$pid) {
+        setpgrp(0,0);
+        open STDIN,'<','/dev/null' or _exit(1);
+        open STDOUT,'>&',$out or _exit(1);
+        open STDERR,'>','/dev/null' or _exit(1);
+        exec @cmd or _exit(127);
+    }
+    my $end=time+$seconds;
+    while (waitpid($pid,WNOHANG)==0) {
+        if (time >= $end || -s $path > 1048576) {
+            kill 'KILL',-$pid;
+            kill 'KILL',$pid;
+            waitpid($pid,0);
+            push @errors,"Tiempo agotado en $cmd[0]";
+            return '';
+        }
+        sleep 0.025;
+    }
+    return '' if $? || -s $path > 1048576;
+    seek $out,0,0;
+    local $/;
+    return scalar(<$out>)//'';
+}
+my %downloads;
+sub begin_get {
+    my ($name,$url)=@_;
+    my $file="$cache/$name.json";
+    return if $mode eq 'preview' || $mode eq 'local' || ($mode eq 'auto' && -s $file && -M $file <= 0.25 && read_json($file));
+    my $tmp="$file.$$";
+    my $pid=fork();
+    if (!defined $pid) { push @errors,"$name sin actualizar"; return }
+    if (!$pid) {
+        open STDOUT,'>','/dev/null' or _exit(1);
+        exec '/usr/bin/curl','-q','-fsSL','--proto','=https','--proto-redir','=https',
+            '--connect-timeout','8','--max-time','12','--max-filesize','8388608','-o',$tmp,$url or _exit(127);
+    }
+    $downloads{$name}=[$pid,$tmp];
+}
 sub get {
     my ($name,$url,$type)=@_;
     my $file="$cache/$name.json";
     my $data=read_json($file);
-    if ($mode eq 'online' || ($mode eq 'auto' && (!$data || -M $file > 0.25))) {
-        my $tmp="$file.$$";
-        my $ok=system('/usr/bin/curl','-q','-fsSL','--proto','=https','--proto-redir','=https','--connect-timeout','5','--max-time','15','-o',$tmp,$url)==0;
+    begin_get($name,$url) unless exists $downloads{$name};
+    if (my $job=delete $downloads{$name}) {
+        my ($pid,$tmp)=@$job;
+        my $ok=waitpid($pid,0)==$pid && $?==0;
         my $next=$ok ? read_json($tmp) : undef;
         if(ref($next) eq $type && ($type eq 'ARRAY' ? @$next : keys %$next)) {
             rename $tmp,$file or die "$!";
             $data=$next;
-        } else { unlink $tmp; push @errors,"$name sin actualizar"; }
+        } else { unlink $tmp; push @errors,"No se pudo actualizar todo el catálogo. Se muestran las versiones disponibles. Reintenta la consulta." unless @errors; }
     }
     if(ref($data) eq $type){return $data}
-    push @errors,"Falta $name";
     return $type eq 'ARRAY' ? [] : {};
 }
 sub cmpver {
@@ -64,10 +112,12 @@ if ($kind eq 'node') {
         add($v,$why ? '' : 'node',$why);
     }
 } else {
+    my $sourceURL=sub { "https://www.php.net/releases/index.php?json&version=$_[0]&max=1000" };
+    begin_get("php$_",$sourceURL->($_)) for (3,4,5,7,8);
     my $roots=get('php','https://www.php.net/releases/index.php?json&max=10000','HASH');
     my %majors=map {$_=>1} (3,4,5,7,8,keys %$roots);
     for my $major(sort {$b<=>$a} grep {/^\d{1,2}$/} keys %majors) {
-        my $releases=get("php$major","https://www.php.net/releases/index.php?json&version=$major&max=1000",'HASH');
+        my $releases=get("php$major",$sourceURL->($major),'HASH');
         for my $v(keys %$releases){
             if ($v !~ /^\d+\.\d+\.\d+$/) {
                 my $name=$releases->{$v}{source}[0]{filename}//'';
@@ -82,14 +132,14 @@ if ($kind eq 'node') {
             add($v,$can?'source':'',$can?'Compilar con MacPorts':'Sin paquete verificable');
         }
     }
-    if(-x '/opt/local/bin/port' && open(my $ph,'-|','/opt/local/bin/port','list','php[0-9]*')){
-        while(<$ph>){
+    if($mode ne 'preview' && -x '/opt/local/bin/port'){
+        for (split /\n/,probe(4,'/opt/local/bin/port','list','php[0-9]*')){
             next unless /^\s*php(\d{2,3})\s+\@(\d+\.\d+\.\d+)\b/;
             my ($digits,$v)=($1,$2);
             my $b=branch($v); $b=~s/\.//g;
             add($v,'port','MacPorts') if $b eq $digits;
         }
-        close $ph;
+
     }
 }
 my @paths=("$base/$kind");
@@ -105,11 +155,12 @@ if($kind eq 'php' && opendir(my $dh,'/opt/local/bin')){
     push @bins,map {"/opt/local/bin/$_"} grep {/^php\d{2,3}$/} readdir $dh;
     closedir $dh;
 }
+my $deadline=time+5;
 for my $bin(@bins){
     next unless -f $bin && -x _ && !$seen{$bin}++;
-    open(my $fh,'-|',$bin,'--version') or next;
-    my $out=join '',<$fh>;
-    close $fh or next;
+    my $remaining=$deadline-time;
+    if ($remaining<=0) { push @errors,'Detección local incompleta'; last }
+    my $out=probe($remaining<1.5?$remaining:1.5,$bin,($kind eq 'php'?('-n'):()),'--version');
     next unless $out =~ /^(?:PHP |v)(\d+\.\d+\.\d+)\b/m;
     my $v=$1;
     my $b=branch($v);

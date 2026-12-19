@@ -59,6 +59,7 @@ enum PHPResolver {
 
 extension Model {
     func startPHP(_ site:Site,queue:Bool) {
+        guard !Tools.shared.updating else { return }
         let port = queue ? site.worker : site.port
         guard !starting.contains(port), !running.contains(port) else { return }
         let request = UUID()

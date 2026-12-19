@@ -299,7 +299,7 @@ struct Dashboard: View {
             Text("Los sitios en Automático utilizan esta preferencia. Si escribes php, Lynko buscará una instalación local al iniciar.")
             }.panel()
         case 6...12: extra
-        case 14: UpdatesPanel(center:updates,activeJobs:!model.running.isEmpty || !model.starting.isEmpty || !tools.tasks.isEmpty)
+        case 14: UpdatesPanel(center:updates,model:model)
         default:
             LynkoLogo(size:112)
             Text("Lynko " + (Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? "") + " · Rust y SwiftUI")
