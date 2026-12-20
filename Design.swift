@@ -309,13 +309,8 @@ private struct ProjectBatchImporter:View {
     @State private var scanning = false
     @State private var importing = false
     @State private var processed = 0
+    @State private var totalCount = 0
     @State private var result = ""
-    private var available:[URL] {
-        projects.filter { !model.sites.contains(where:{ $0.root == $0 }) }
-    }
-    private var newProjects:[URL] {
-        projects.filter { candidate in !model.sites.contains(where:{ $0.root == candidate.path }) }
-    }
     private func scan(_ path:String) {
         scanning = true
         root = path
@@ -343,6 +338,7 @@ private struct ProjectBatchImporter:View {
         importing = true
         processed = 0
         let paths = projects.map { $0.resolvingSymlinksInPath().standardizedFileURL.path }.filter { selected.contains($0) }
+        totalCount = paths.count
         Task { @MainActor in
             var added = 0
             var skipped = 0
@@ -420,7 +416,7 @@ private struct ProjectBatchImporter:View {
                 }.frame(minHeight:130,maxHeight:230)
             }
             if importing {
-                ProgressView(value:Double(processed),total:Double(max(1,selected.count + processed)))
+                ProgressView(value:Double(processed),total:Double(max(1,totalCount)))
                 Text("Integrando proyectos… \(processed)").font(DS.TypeStyle.meta).foregroundColor(.secondary)
             }
             if !result.isEmpty {
