@@ -325,7 +325,7 @@ private struct ProjectBatchImporter:View {
                 return values?.isDirectory == true && fm.fileExists(atPath:child.appendingPathComponent("artisan").path)
             }.sorted { $0.lastPathComponent.localizedStandardCompare($1.lastPathComponent) == .orderedAscending }
             selected = Set(projects.filter { candidate in
-                !model.sites.contains(where:{ $0.root == candidate.resolvingSymlinksInPath().standardizedFileURL.path })
+                !model.sites.contains(where:{ URL(fileURLWithPath:$0.root).resolvingSymlinksInPath().standardizedFileURL.path == candidate.resolvingSymlinksInPath().standardizedFileURL.path })
             }.map { $0.resolvingSymlinksInPath().standardizedFileURL.path })
             if projects.isEmpty { result = "No se encontraron proyectos Laravel en el primer nivel de esta carpeta." }
         } catch {
@@ -393,7 +393,7 @@ private struct ProjectBatchImporter:View {
                     LazyVStack(spacing:0) {
                         ForEach(projects,id:\.path) { candidate in
                             let path = candidate.resolvingSymlinksInPath().standardizedFileURL.path
-                            let registered = model.sites.contains(where:{ $0.root == path })
+                            let registered = model.sites.contains(where:{ URL(fileURLWithPath:$0.root).resolvingSymlinksInPath().standardizedFileURL.path == path })
                             HStack(spacing:DS.Space.s) {
                                 if registered {
                                     Image(systemName:"checkmark.circle.fill").foregroundColor(.green)
