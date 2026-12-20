@@ -90,7 +90,7 @@ final class Model: ObservableObject {
         for folder in folders {
             let path = URL(fileURLWithPath:folder).resolvingSymlinksInPath().standardizedFileURL.path
             guard fm.fileExists(atPath:path + "/artisan"),
-                  !sites.contains(where:{ $0.root == path }) else {
+                  !sites.contains(where:{ URL(fileURLWithPath:$0.root).resolvingSymlinksInPath().standardizedFileURL.path == path }) else {
                 skipped += 1
                 continue
             }
