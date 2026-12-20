@@ -84,6 +84,23 @@ final class Model: ObservableObject {
             startPHP(added,queue:false)
         }
     }
+    func addProjects(_ folders:[String],php:String) -> (added:Int,skipped:Int) {
+        var added = 0
+        var skipped = 0
+        for folder in folders {
+            let path = URL(fileURLWithPath:folder).resolvingSymlinksInPath().standardizedFileURL.path
+            guard fm.fileExists(atPath:path + "/artisan"),
+                  !sites.contains(where:{ $0.root == path }) else {
+                skipped += 1
+                continue
+            }
+            let previousCount = sites.count
+            add(php,folder:path)
+            if sites.count > previousCount { added += 1 }
+            else { skipped += 1 }
+        }
+        return (added,skipped)
+    }
     func refresh() {
         var active = Set<UInt16>()
         for s in sites {
