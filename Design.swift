@@ -102,6 +102,7 @@ struct SiteBrowser:View {
     @Environment(\.accessibilityReduceMotion) private var still
     @State private var tab = 0
     @State private var preview = false
+    @State private var showBatchImporter = false
     @State private var refreshID = UUID()
     var matches:[Site] {
         model.sites.filter { query.isEmpty || $0.root.localizedCaseInsensitiveContains(query) || $0.host.localizedCaseInsensitiveContains(query) }
@@ -132,7 +133,14 @@ struct SiteBrowser:View {
                     }.padding(.horizontal,9)
                 }
                 Divider()
-                Button { model.add(php) } label: { Label("Agregar sitio",systemImage:"plus") }.padding(DS.Space.m)
+                VStack(spacing:DS.Space.xs) {
+                    Button { model.add(php) } label: {
+                        Label("Agregar sitio",systemImage:"plus").frame(maxWidth:.infinity)
+                    }.buttonStyle(LynkoButton(.primary))
+                    Button { showBatchImporter = true } label: {
+                        Label("Analizar proyectos",systemImage:"folder.badge.gearshape").frame(maxWidth:.infinity)
+                    }.buttonStyle(LynkoButton())
+                }.padding(DS.Space.s)
             }.frame(width:204).background(projectBackground)
             Divider()
             if let s = current {
@@ -164,6 +172,9 @@ struct SiteBrowser:View {
                         .frame(maxWidth:.infinity,maxHeight:.infinity)
                 }
             }
+        }
+        .sheet(isPresented:$showBatchImporter) {
+            ProjectBatchImporter(model:model,php:php)
         }
     }
     @ViewBuilder var projectBackground:some View {
@@ -284,6 +295,147 @@ struct SiteBrowser:View {
             Button("Abrir Terminal") { tools.start("open","/usr/bin/open",["-a","Terminal",s.root]) }
             Button("Registros de Laravel") { NSWorkspace.shared.open(URL(fileURLWithPath:s.root + "/storage/logs")) }
         }.panel()
+    }
+}
+
+
+private struct ProjectBatchImporter:View {
+    @ObservedObject var model:Model
+    let php:String
+    @Environment(\.dismiss) private var dismiss
+    @State private var root = ""
+    @State private var projects = [URL]()
+    @State private var selected = Set<String>()
+    @State private var scanning = false
+    @State private var importing = false
+    @State private var processed = 0
+    @State private var result = ""
+    private var available:[URL] {
+        projects.filter { !model.sites.contains(where:{ $0.root == $0 }) }
+    }
+    private var newProjects:[URL] {
+        projects.filter { candidate in !model.sites.contains(where:{ $0.root == candidate.path }) }
+    }
+    private func scan(_ path:String) {
+        scanning = true
+        root = path
+        projects = []
+        selected = []
+        result = ""
+        let folder = URL(fileURLWithPath:path,isDirectory:true)
+        do {
+            let children = try fm.contentsOfDirectory(at:folder,includingPropertiesForKeys:[.isDirectoryKey],options:[.skipsHiddenFiles])
+            projects = children.filter { child in
+                let values = try? child.resourceValues(forKeys:[.isDirectoryKey])
+                return values?.isDirectory == true && fm.fileExists(atPath:child.appendingPathComponent("artisan").path)
+            }.sorted { $0.lastPathComponent.localizedStandardCompare($1.lastPathComponent) == .orderedAscending }
+            selected = Set(projects.filter { candidate in
+                !model.sites.contains(where:{ $0.root == candidate.resolvingSymlinksInPath().standardizedFileURL.path })
+            }.map { $0.resolvingSymlinksInPath().standardizedFileURL.path })
+            if projects.isEmpty { result = "No se encontraron proyectos Laravel en el primer nivel de esta carpeta." }
+        } catch {
+            result = "No se pudo analizar la carpeta: " + error.localizedDescription
+        }
+        scanning = false
+    }
+    private func importSelected() {
+        guard !importing else { return }
+        importing = true
+        processed = 0
+        let paths = projects.map { $0.resolvingSymlinksInPath().standardizedFileURL.path }.filter { selected.contains($0) }
+        Task { @MainActor in
+            var added = 0
+            var skipped = 0
+            for path in paths {
+                let outcome = model.addProjects([path],php:php)
+                added += outcome.added
+                skipped += outcome.skipped
+                processed += 1
+                try? await Task.sleep(nanoseconds:70_000_000)
+            }
+            result = "Proceso terminado: \(added) integrados y \(skipped) omitidos."
+            importing = false
+            selected = []
+        }
+    }
+    var body:some View {
+        VStack(alignment:.leading,spacing:DS.Space.m) {
+            HStack {
+                VStack(alignment:.leading,spacing:DS.Space.xs) {
+                    Text("Análisis de Proyectos").font(DS.TypeStyle.page)
+                    Text("Detecta e integra varios proyectos Laravel desde una carpeta raíz.")
+                        .foregroundColor(.secondary)
+                }
+                Spacer()
+                Button { dismiss() } label: { Image(systemName:"xmark") }.buttonStyle(LynkoButton(.icon))
+            }
+            Divider()
+            HStack {
+                VStack(alignment:.leading,spacing:DS.Space.xs) {
+                    Text("Carpeta raíz").font(DS.TypeStyle.meta.bold())
+                    Text(root.isEmpty ? "Ninguna carpeta seleccionada" : root)
+                        .font(DS.TypeStyle.mono).foregroundColor(.secondary).lineLimit(2).textSelection(.enabled)
+                }
+                Spacer()
+                Button("Seleccionar…") {
+                    if let path = choose(true) { scan(path) }
+                }.disabled(importing || scanning)
+            }.padding(DS.Space.m).background(DS.inset).cornerRadius(DS.Radius.m)
+            HStack {
+                Text("Proyectos detectados").font(DS.TypeStyle.section)
+                Spacer()
+                Text("\(projects.count)").foregroundColor(.secondary).monospacedDigit()
+            }
+            if projects.isEmpty {
+                VStack(spacing:DS.Space.s) {
+                    Image(systemName:"folder.badge.questionmark").font(.largeTitle).foregroundColor(.secondary)
+                    Text(root.isEmpty ? "Selecciona una carpeta para comenzar." : "No hay proyectos compatibles para mostrar.")
+                        .foregroundColor(.secondary)
+                }.frame(maxWidth:.infinity,minHeight:150)
+            } else {
+                ScrollView {
+                    LazyVStack(spacing:0) {
+                        ForEach(projects,id:\.path) { candidate in
+                            let path = candidate.resolvingSymlinksInPath().standardizedFileURL.path
+                            let registered = model.sites.contains(where:{ $0.root == path })
+                            HStack(spacing:DS.Space.s) {
+                                if registered {
+                                    Image(systemName:"checkmark.circle.fill").foregroundColor(.green)
+                                } else {
+                                    Toggle("",isOn:Binding(get:{ selected.contains(path) },set:{ value in
+                                        if value { selected.insert(path) } else { selected.remove(path) }
+                                    })).labelsHidden().toggleStyle(.checkbox).disabled(importing)
+                                }
+                                VStack(alignment:.leading,spacing:2) {
+                                    Text(candidate.lastPathComponent).fontWeight(.medium)
+                                    Text(path).font(DS.TypeStyle.meta).foregroundColor(.secondary).lineLimit(1)
+                                }
+                                Spacer()
+                                Text(registered ? "Ya integrado" : "Laravel")
+                                    .font(DS.TypeStyle.meta).foregroundColor(registered ? .secondary : DS.accent)
+                            }.padding(.vertical,8)
+                            Divider()
+                        }
+                    }
+                }.frame(minHeight:130,maxHeight:230)
+            }
+            if importing {
+                ProgressView(value:Double(processed),total:Double(max(1,selected.count + processed)))
+                Text("Integrando proyectos… \(processed)").font(DS.TypeStyle.meta).foregroundColor(.secondary)
+            }
+            if !result.isEmpty {
+                Text(result).font(DS.TypeStyle.meta).foregroundColor(.secondary).textSelection(.enabled)
+            }
+            Divider()
+            HStack {
+                Text("\(selected.count) seleccionados").foregroundColor(.secondary)
+                Spacer()
+                Button("Cerrar") { dismiss() }.disabled(importing)
+                Button("Integrar proyectos") { importSelected() }
+                    .buttonStyle(LynkoButton(.primary))
+                    .disabled(importing || selected.isEmpty)
+            }
+        }.padding(DS.Space.xl).frame(width:560,height:500)
     }
 }
 
