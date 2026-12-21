@@ -50,7 +50,7 @@ else
   cd "php-$v"
   export CPPFLAGS="-I/opt/local/include" LDFLAGS="-L/opt/local/lib"
   export PKG_CONFIG_PATH="/opt/local/lib/pkgconfig:/opt/local/share/pkgconfig"
-  options=(--enable-cli --disable-cgi --disable-phpdbg --disable-fpm --without-pear --enable-mbstring --enable-bcmath --with-openssl --with-curl --with-zlib --with-pdo-mysql=mysqlnd --with-mysqli=mysqlnd --with-pdo-sqlite --with-sqlite3)
+  options=(--enable-cli --disable-cgi --disable-phpdbg --disable-fpm --without-pear --enable-mbstring --enable-bcmath --with-openssl --with-curl --with-zlib --with-iconv=/opt/local --with-pdo-mysql=mysqlnd --with-mysqli=mysqlnd --with-pdo-sqlite --with-sqlite3)
   if [[ "$major" == 7 && "$v" != 7.4.* ]]; then options+=(--enable-zip); else options+=(--with-zip); fi
   ./configure "${options[@]}"
   /usr/bin/make -j2 sapi/cli/php
