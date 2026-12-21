@@ -6,7 +6,7 @@ enum DS {
         static let xs:CGFloat = 4, s:CGFloat = 8, m:CGFloat = 12, l:CGFloat = 16, xl:CGFloat = 24
     }
     enum Radius {
-        static let s:CGFloat = 6, m:CGFloat = 10, l:CGFloat = 14
+        static let s:CGFloat = 7, m:CGFloat = 11, l:CGFloat = 16
     }
     enum TypeStyle {
         static let page = Font.title2.weight(.semibold)
@@ -17,21 +17,39 @@ enum DS {
         static let code = Font.system(.body,design:.monospaced)
         static let count = Font.system(.largeTitle,design:.rounded).weight(.semibold)
     }
-    static let accent = Color(nsColor:NSColor(name:nil) { appearance in
-        if appearance.bestMatch(from:[.darkAqua,.aqua]) == .darkAqua {
-            return NSColor(srgbRed:0.62,green:0.82,blue:1,alpha:1)
-        }
-        return NSColor(srgbRed:0.04,green:0.34,blue:0.64,alpha:1)
-    })
-    static let onAccent = Color(nsColor:.textBackgroundColor)
-    static let hairline = Color.primary.opacity(0.09)
-    static let hover = Color.primary.opacity(0.065)
-    static let selection = accent.opacity(0.16)
-    static let selected = LinearGradient(colors:[accent,accent.opacity(0.92)],startPoint:.top,endPoint:.bottom)
-    static let wash = accent.opacity(0.045)
-    static let inset = Color.primary.opacity(0.025)
-    static let highlight = Color.white.opacity(0.12)
-    static let shadow = Color.black.opacity(0.055)
+    private static func adaptive(light:NSColor,dark:NSColor) -> Color {
+        Color(nsColor:NSColor(name:nil) { appearance in
+            appearance.bestMatch(from:[.darkAqua,.aqua]) == .darkAqua ? dark : light
+        })
+    }
+    static let accent = adaptive(
+        light:NSColor(srgbRed:0.12,green:0.48,blue:0.78,alpha:1),
+        dark:NSColor(srgbRed:0.48,green:0.75,blue:1,alpha:1)
+    )
+    static let accentDeep = adaptive(
+        light:NSColor(srgbRed:0.08,green:0.34,blue:0.65,alpha:1),
+        dark:NSColor(srgbRed:0.20,green:0.52,blue:0.86,alpha:1)
+    )
+    static let accentBright = adaptive(
+        light:NSColor(srgbRed:0.38,green:0.72,blue:0.96,alpha:1),
+        dark:NSColor(srgbRed:0.34,green:0.65,blue:0.94,alpha:1)
+    )
+    static let onAccent = Color.white
+    static let hairline = adaptive(
+        light:NSColor(srgbRed:0.18,green:0.39,blue:0.57,alpha:0.13),
+        dark:NSColor(srgbRed:0.45,green:0.68,blue:0.88,alpha:0.20)
+    )
+    static let hover = accent.opacity(0.075)
+    static let selection = accent.opacity(0.17)
+    static let selected = LinearGradient(colors:[accentBright,accent,accentDeep],startPoint:.topLeading,endPoint:.bottomTrailing)
+    static let primaryGradient = LinearGradient(colors:[accentBright,accent,accentDeep],startPoint:.topLeading,endPoint:.bottomTrailing)
+    static let wash = adaptive(
+        light:NSColor(srgbRed:0.52,green:0.78,blue:0.96,alpha:0.10),
+        dark:NSColor(srgbRed:0.12,green:0.35,blue:0.58,alpha:0.19)
+    )
+    static let inset = accent.opacity(0.035)
+    static let highlight = Color.white.opacity(0.20)
+    static let shadow = Color.black.opacity(0.075)
     static let header:CGFloat = 58
 }
 
@@ -113,7 +131,6 @@ struct LynkoButton:ButtonStyle {
         @Environment(\.isEnabled) private var enabled
         @State private var hover = false
         private var fill:Color {
-            if kind == .primary { return DS.accent }
             if hover && enabled { return DS.selection }
             return kind == .icon ? .clear : DS.hover
         }
@@ -121,10 +138,14 @@ struct LynkoButton:ButtonStyle {
             configuration.label.font(DS.TypeStyle.body.weight(.medium))
                 .foregroundColor(kind == .primary ? DS.onAccent : .primary)
                 .padding(.horizontal,kind == .icon ? DS.Space.s : DS.Space.m)
-                .padding(.vertical,DS.Space.xs).frame(minHeight:27)
-                .background(RoundedRectangle(cornerRadius:DS.Radius.s).fill(fill))
+                .padding(.vertical,DS.Space.xs).frame(minHeight:29)
+                .background {
+                    RoundedRectangle(cornerRadius:DS.Radius.s)
+                        .fill(kind == .primary ? DS.primaryGradient : LinearGradient(colors:[fill,fill],startPoint:.top,endPoint:.bottom))
+                        .shadow(color:kind == .primary ? DS.accent.opacity(0.20) : .clear,radius:5,y:2)
+                }
                 .contentShape(Rectangle()).opacity(enabled ? (configuration.isPressed ? 0.68 : 1) : 0.45)
-                .brightness(kind == .primary && enabled && hover ? 0.04 : 0)
+                .brightness(kind == .primary && enabled && hover ? 0.05 : 0)
                 .onHover { hover = $0 }
         }
     }
