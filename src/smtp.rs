@@ -3,29 +3,43 @@ use std::{
     io::{self, BufRead, BufReader, Read, Write},
     net::{TcpListener, TcpStream},
     path::{Path, PathBuf},
-    sync::atomic::{AtomicUsize, Ordering},
+    sync::atomic::{AtomicBool, AtomicUsize, Ordering},
     thread,
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
 static ACTIVE: AtomicUsize = AtomicUsize::new(0);
+static STOP: AtomicBool = AtomicBool::new(false);
 static ID: AtomicUsize = AtomicUsize::new(0);
 pub fn start(dir: PathBuf, port: u16) -> io::Result<()> {
     fs::create_dir_all(&dir)?;
     let listener = TcpListener::bind(("127.0.0.1", port))?;
+    listener.set_nonblocking(true)?;
+    STOP.store(false, Ordering::SeqCst);
     thread::spawn(move || {
-        for socket in listener.incoming().flatten() {
-            if ACTIVE.load(Ordering::Relaxed) >= 12 {
-                continue;
+        while !STOP.load(Ordering::SeqCst) {
+            match listener.accept() {
+                Ok((socket, _)) => {
+                    if ACTIVE.load(Ordering::Relaxed) >= 12 {
+                        continue;
+                    }
+                    ACTIVE.fetch_add(1, Ordering::Relaxed);
+                    let folder = dir.clone();
+                    thread::spawn(move || {
+                        let _ = session(socket, &folder);
+                        ACTIVE.fetch_sub(1, Ordering::Relaxed);
+                    });
+                }
+                Err(error) if error.kind() == io::ErrorKind::WouldBlock => {
+                    thread::sleep(Duration::from_millis(50));
+                }
+                Err(_) => break,
             }
-            ACTIVE.fetch_add(1, Ordering::Relaxed);
-            let folder = dir.clone();
-            thread::spawn(move || {
-                let _ = session(socket, &folder);
-                ACTIVE.fetch_sub(1, Ordering::Relaxed);
-            });
         }
     });
     Ok(())
+}
+pub fn stop() {
+    STOP.store(true, Ordering::SeqCst);
 }
 fn save(folder: &Path, data: &[u8], tag: &str) -> io::Result<()> {
     let name = format!(

@@ -114,6 +114,7 @@ final class Delegate:NSObject,NSApplicationDelegate,NSMenuDelegate,NSWindowDeleg
     func applicationDidFinishLaunching(_ notification:Notification) {
         NSApp.setActivationPolicy(.regular)
         UNUserNotificationCenter.current().delegate = self
+        configureMainMenu()
         let page = Binding<Int>(get:{ [weak self] in self?.model.page ?? 0 },
                                 set:{ [weak self] value in self?.model.page = value })
         let view = Dashboard(updates:updates,model:model,mailbox:mailbox,page:page)
@@ -149,6 +150,18 @@ final class Delegate:NSObject,NSApplicationDelegate,NSMenuDelegate,NSWindowDeleg
         updateTimer = Timer.scheduledTimer(withTimeInterval:3600,repeats:true) { [weak self] _ in self?.updates.automatic() }
     }
 
+    private func configureMainMenu() {
+        let main = NSMenu()
+        let appItem = NSMenuItem(title:"Lynko",action:nil,keyEquivalent:"")
+        let appMenu = NSMenu(title:"Lynko")
+        appItem.submenu = appMenu
+        main.addItem(appItem)
+        add(appMenu,"Ajustes…",",") { showPreferences() }
+        appMenu.addItem(.separator())
+        add(appMenu,"Salir de Lynko","q") { NSApp.terminate(nil) }
+        NSApp.mainMenu = main
+    }
+
     func userNotificationCenter(_ center:UNUserNotificationCenter,willPresent notification:UNNotification,withCompletionHandler done:@escaping (UNNotificationPresentationOptions)->Void) {
         done([.banner,.sound])
     }
@@ -176,12 +189,46 @@ final class Delegate:NSObject,NSApplicationDelegate,NSMenuDelegate,NSWindowDeleg
         return true
     }
     func applicationShouldTerminateAfterLastWindowClosed(_ sender:NSApplication) -> Bool { false }
+    func applicationShouldTerminate(_ sender:NSApplication) -> NSApplication.TerminateReply {
+        if quitting { return .terminateNow }
+        quitting = true
+        polling?.invalidate()
+        updateTimer?.invalidate()
+        model.stopPHP()
+        for key in Array(tools.tasks.keys) { tools.stop(key) }
+        mail_stop()
+
+        let deadline = ProcessInfo.processInfo.systemUptime + 8
+        func waitForServices() {
+            let active = tools.tasks.values.filter { $0.isRunning }
+            if active.isEmpty {
+                sender.reply(toApplicationShouldTerminate:true)
+                return
+            }
+            if ProcessInfo.processInfo.systemUptime >= deadline {
+                for process in active {
+                    let pid = process.processIdentifier
+                    if getpgid(pid) == pid { _ = Darwin.kill(-pid,SIGKILL) }
+                    else { _ = Darwin.kill(pid,SIGKILL) }
+                }
+                DispatchQueue.main.asyncAfter(deadline:.now()+0.25) {
+                    sender.reply(toApplicationShouldTerminate:true)
+                }
+                return
+            }
+            DispatchQueue.main.asyncAfter(deadline:.now()+0.15,execute:waitForServices)
+        }
+        DispatchQueue.main.asyncAfter(deadline:.now()+0.15,execute:waitForServices)
+        return .terminateLater
+    }
+
     func applicationWillTerminate(_ notification:Notification) {
         quitting = true
         polling?.invalidate()
         updateTimer?.invalidate()
         if let item = status { NSStatusBar.system.removeStatusItem(item) }
         model.stopPHP()
+        mail_stop()
         tools.close()
     }
     private var preferred:String { UserDefaults.standard.string(forKey:"php") ?? "php" }
@@ -301,13 +348,13 @@ final class Delegate:NSObject,NSApplicationDelegate,NSMenuDelegate,NSWindowDeleg
         phpItems(menu)
         menu.addItem(.separator())
         add(menu,"Abrir carpeta de configuración") { NSWorkspace.shared.open(dataDir) }
-        add(menu,"Ajustes…",",") { showPreferences() }
+        add(menu,"Ajustes…") { showPreferences() }
         add(menu,"Buscar actualizaciones…","u") { [weak self] in
             self?.show(14)
             self?.updates.check()
         }
         menu.addItem(.separator())
-        add(menu,"Salir de Lynko","q") { NSApp.terminate(nil) }
+        add(menu,"Salir de Lynko") { NSApp.terminate(nil) }
     }
 }
 

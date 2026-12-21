@@ -25,6 +25,10 @@ pub unsafe extern "C" fn release_reply(p: *mut c_char) {
 pub unsafe extern "C" fn mail_start(dir: *const c_char, port: u16) -> *mut c_char {
     reply(smtp::start(arg(dir).into(), port).map_err(|e| e.to_string()))
 }
+#[no_mangle]
+pub extern "C" fn mail_stop() {
+    smtp::stop();
+}
 fn launch(
     root: &str,
     php: &str,

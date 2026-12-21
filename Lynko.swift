@@ -123,6 +123,31 @@ final class Model: ObservableObject {
         else { startPHP(site,queue:queue); return }
         refresh()
     }
+
+    func removeSite(_ site:Site) {
+        let port = site.port
+        let worker = site.worker
+        launchIDs.removeValue(forKey:port)
+        launchIDs.removeValue(forKey:worker)
+        starting.remove(port)
+        starting.remove(worker)
+        _ = job_state(port,true)
+        _ = job_state(worker,true)
+        running.remove(port)
+        running.remove(worker)
+        phpPaths.removeValue(forKey:port)
+        Tools.shared.stop("tunnel-\(port)")
+        Tools.shared.stop("node-\(port)")
+        if Tools.shared.active("https") { Tools.shared.stop("https") }
+
+        save(sites.filter { $0.id != site.id })
+        guard !sites.contains(where:{ $0.id == site.id }) else { return }
+        UserDefaults.standard.removeObject(forKey:Startup.key(site))
+        UserDefaults.standard.removeObject(forKey:"debug." + site.root)
+        UserDefaults.standard.removeObject(forKey:"dumps." + site.root)
+        startupFailures.removeValue(forKey:site.id)
+        refresh()
+    }
 }
 private struct LynkoLogo: View {
     let size: CGFloat

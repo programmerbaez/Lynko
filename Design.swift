@@ -205,11 +205,11 @@ struct SiteBrowser:View {
                     Button("Copiar URL") { copyText(s.url) }
                     Button("Mostrar en Finder") { NSWorkspace.shared.open(URL(fileURLWithPath:s.root)) }
                     Divider()
-                    Button("Desvincular…") {
-                        if confirm("Desvincular " + s.name,"Se conservarán los archivos del proyecto. Retira antes el dominio local si lo agregaste.") {
-                            model.save(model.sites.filter { $0.id != s.id })
+                    Button("Eliminar sitio…",role:.destructive) {
+                        if confirm("Eliminar " + s.name + " de Lynko","Se detendrán PHP, la cola, Node.js y los túneles asociados. Se retirará el registro y sus preferencias. No se borrarán los archivos del proyecto. El servicio HTTPS compartido se detendrá y podrás iniciarlo de nuevo.") {
+                            model.removeSite(s)
                         }
-                    }.disabled(phpBusy(s) || tools.active("https") || tools.active("node-\(s.port)") || tools.active("tunnel-\(s.port)"))
+                    }
                 }.fixedSize()
             }
             if tab == 0 {
