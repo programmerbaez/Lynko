@@ -325,17 +325,25 @@ func showPreferences() {
 
 struct LynkoSettings:View {
     @AppStorage("glass") private var glass = true
+    @AppStorage("appearance") private var appearance = "sistema"
     @Environment(\.accessibilityReduceTransparency) private var reduced
     var body:some View {
         VStack(alignment:.leading,spacing:DS.Space.l) {
             Text("Ajustes").font(DS.TypeStyle.page)
-            StartupPreferences().panel()
             VStack(alignment:.leading,spacing:DS.Space.s) {
                 Text("Apariencia").font(DS.TypeStyle.section)
+                Text("Tema de la aplicación").foregroundColor(.secondary)
+                Picker("Tema",selection:$appearance) {
+                    Text("Seguir al sistema").tag("sistema")
+                    Text("Claro").tag("claro")
+                    Text("Oscuro").tag("oscuro")
+                }.pickerStyle(.segmented).labelsHidden()
                 Toggle("Transparencia en la navegación",isOn:$glass).toggleStyle(.switch).disabled(reduced)
                 if reduced { Text("macOS tiene activada la opción Reducir transparencia.").foregroundColor(.secondary) }
             }.panel()
+            StartupPreferences().panel()
         }.padding(DS.Space.xl).frame(width:460).tint(DS.accent)
+            .preferredColorScheme(appearance == "claro" ? .light : (appearance == "oscuro" ? .dark : nil))
     }
 }
 
