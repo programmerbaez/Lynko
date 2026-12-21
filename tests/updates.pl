@@ -33,4 +33,8 @@ my $stable=check('0.9.2','v1.0.0','x86_64',{},{});
 is($stable->{state},'ready','upgrade from 0.9.2 to 1.0.0');
 is($stable->{url},'https://github.com/programmerbaez/Lynko/releases/download/v1.0.0/Lynko-1.0.0-macOS-x86_64.zip','Intel release URL');
 is(check('1.0.0','v1.0.0','x86_64',{},{})->{state},'current','no reinstall of 1.0.0');
+my $patch=check('1.0.0','v1.0.1','x86_64',{},{});
+is($patch->{state},'ready','upgrade from 1.0.0 to 1.0.1');
+is($patch->{url},'https://github.com/programmerbaez/Lynko/releases/download/v1.0.1/Lynko-1.0.1-macOS-x86_64.zip','1.0.1 Intel release URL');
+is(check('1.0.1','v1.0.1','x86_64',{},{})->{state},'current','no reinstall of 1.0.1');
 done_testing();
