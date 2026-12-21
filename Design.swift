@@ -18,8 +18,13 @@ struct Surface:ViewModifier {
         let shape = RoundedRectangle(cornerRadius:DS.Radius.l,style:.continuous)
         let border = LinearGradient(colors:[DS.highlight,DS.hairline],startPoint:.top,endPoint:.bottom)
         return content.frame(maxWidth:.infinity,alignment:.leading).padding(DS.Space.l)
-            .background(shape.fill(Color(nsColor:.controlBackgroundColor).opacity(solid ? 1 : 0.76))
-                .shadow(color:DS.shadow,radius:6,y:2))
+            .background {
+                shape.fill(Color(nsColor:.controlBackgroundColor).opacity(solid ? 1 : 0.88))
+                    .overlay {
+                        shape.fill(LinearGradient(colors:[DS.wash.opacity(0.85),.clear],startPoint:.topLeading,endPoint:.center))
+                    }
+                    .shadow(color:DS.shadow,radius:8,y:3)
+            }
             .overlay(shape.strokeBorder(border,lineWidth:1))
     }
 }
