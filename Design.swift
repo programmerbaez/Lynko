@@ -322,17 +322,34 @@ private struct ProjectBatchImporter:View {
         projects = []
         selected = []
         result = ""
-        let folder = URL(fileURLWithPath:path,isDirectory:true)
+        let folder = URL(fileURLWithPath:path,isDirectory:true).resolvingSymlinksInPath().standardizedFileURL
         do {
-            let children = try fm.contentsOfDirectory(at:folder,includingPropertiesForKeys:[.isDirectoryKey],options:[.skipsHiddenFiles])
-            projects = children.filter { child in
-                let values = try? child.resourceValues(forKeys:[.isDirectoryKey])
-                return values?.isDirectory == true && fm.fileExists(atPath:child.appendingPathComponent("artisan").path)
-            }.sorted { $0.lastPathComponent.localizedStandardCompare($1.lastPathComponent) == .orderedAscending }
+            var found = [URL]()
+            let keys:[URLResourceKey] = [.isDirectoryKey,.isSymbolicLinkKey]
+            let ignored:Set<String> = [".git","vendor","node_modules","storage","Pods",".idea",".vscode","cache"]
+            if fm.fileExists(atPath:folder.appendingPathComponent("artisan").path) {
+                found.append(folder)
+            } else if let enumerator = fm.enumerator(at:folder,includingPropertiesForKeys:keys,options:[.skipsHiddenFiles,.skipsPackageDescendants]) {
+                while let candidate = enumerator.nextObject() as? URL {
+                    let values = try? candidate.resourceValues(forKeys:Set(keys))
+                    guard values?.isDirectory == true else { continue }
+                    if ignored.contains(candidate.lastPathComponent) {
+                        enumerator.skipDescendants()
+                        continue
+                    }
+                    if fm.fileExists(atPath:candidate.appendingPathComponent("artisan").path) {
+                        found.append(candidate.resolvingSymlinksInPath().standardizedFileURL)
+                        enumerator.skipDescendants()
+                    }
+                }
+            }
+            var seen = Set<String>()
+            projects = found.filter { seen.insert($0.resolvingSymlinksInPath().standardizedFileURL.path).inserted }
+                .sorted { $0.path.localizedStandardCompare($1.path) == .orderedAscending }
             selected = Set(projects.filter { candidate in
                 !model.sites.contains(where:{ URL(fileURLWithPath:$0.root).resolvingSymlinksInPath().standardizedFileURL.path == candidate.resolvingSymlinksInPath().standardizedFileURL.path })
             }.map { $0.resolvingSymlinksInPath().standardizedFileURL.path })
-            if projects.isEmpty { result = "No se encontraron proyectos Laravel en el primer nivel de esta carpeta." }
+            if projects.isEmpty { result = "No se encontraron proyectos Laravel dentro de la carpeta seleccionada ni sus subcarpetas." }
         } catch {
             result = "No se pudo analizar la carpeta: " + error.localizedDescription
         }
@@ -364,7 +381,7 @@ private struct ProjectBatchImporter:View {
             HStack {
                 VStack(alignment:.leading,spacing:DS.Space.xs) {
                     Text("Análisis de Proyectos").font(DS.TypeStyle.page)
-                    Text("Detecta e integra varios proyectos Laravel desde una carpeta raíz.")
+                    Text("Busca recursivamente proyectos Laravel dentro de la carpeta y sus subcarpetas.")
                         .foregroundColor(.secondary)
                 }
                 Spacer()
