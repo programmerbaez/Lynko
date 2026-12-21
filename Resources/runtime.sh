@@ -58,8 +58,8 @@ else
   export PKG_CONFIG_PATH="/opt/local/lib/pkgconfig:/opt/local/share/pkgconfig"
   options=(--enable-cli --disable-cgi --disable-phpdbg --disable-fpm --without-pear --enable-mbstring --enable-bcmath --with-openssl --with-curl --with-zlib --with-iconv=/opt/local --with-pdo-mysql=mysqlnd --with-mysqli=mysqlnd --with-pdo-sqlite --with-sqlite3)
   if [[ "$major" == 7 && "$v" != 7.4.* ]]; then options+=(--enable-zip); else options+=(--with-zip); fi
-  # PHP 7.0 solo localiza libxml2 mediante xml2-config dentro de un directorio indicado.
-  if [[ "$v" == 7.0.* && -x /opt/local/bin/xml2-config ]]; then options+=(--with-libxml-dir=/opt/local); fi
+  # PHP 7.0 solo localiza libxml2 mediante xml2-config y zlib dentro de directorios indicados.
+  if [[ "$v" == 7.0.* && -x /opt/local/bin/xml2-config ]]; then options+=(--with-libxml-dir=/opt/local --with-zlib=/opt/local); fi
   ./configure "${options[@]}"
   /usr/bin/make -j2 sapi/cli/php
   mkdir -p "$stage/bin"
