@@ -149,6 +149,7 @@ struct Dashboard: View {
     let clock = Timer.publish(every:2,on:.main,in:.common).autoconnect()
     @State private var query = ""
     @AppStorage("glass") private var glass = true
+    @AppStorage("appearance") private var appearance = "sistema"
     @Environment(\.accessibilityReduceTransparency) private var reduced
     @Environment(\.accessibilityReduceMotion) private var still
     @ViewBuilder private var activePage:some View {
@@ -182,6 +183,7 @@ struct Dashboard: View {
                 .background(LinearGradient(colors:[reduced ? Color.clear : DS.wash,.clear],startPoint:.topLeading,endPoint:.bottomTrailing))
                 .background(Color(nsColor:.windowBackgroundColor))
         }.frame(minWidth:935,minHeight:610)
+            .preferredColorScheme(appearance == "claro" ? .light : (appearance == "oscuro" ? .dark : nil))
             .onReceive(clock) { _ in
                 if NSApp.isActive && (page == 8 || page == 9 || page == 10) { tools.refresh() } }
             .onChange(of:model.sites.map { $0.id }) { ids in
