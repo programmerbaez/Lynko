@@ -133,7 +133,7 @@ if ($kind eq 'node') {
         }
     }
     if($mode ne 'preview' && -x '/opt/local/bin/port'){
-        for (split /\n/,probe(4,'/opt/local/bin/port','list','php[0-9]*')){
+        for (split /\n/,probe(4,'/opt/local/bin/port','-q','installed','php[0-9]*')){
             next unless /^\s*php(\d{2,3})\s+\@(\d+\.\d+\.\d+)\b/;
             my ($digits,$v)=($1,$2);
             my $b=branch($v); $b=~s/\.//g;
