@@ -55,7 +55,7 @@ struct ExtraPanels: View {
     }
     func database(_ title:String,_ key:String,_ package:String,_ port:Int) -> some View {
         let serviceState = tools.state(key)
-        VStack(alignment:.leading,spacing:DS.Space.m) {
+        return VStack(alignment:.leading,spacing:DS.Space.m) {
                 Text("\(title)  ·  127.0.0.1:\(port)").font(DS.TypeStyle.section)
                 HStack {
                     Label("Estado: " + serviceState,systemImage:serviceState == "healthy" ? "checkmark.circle" : "exclamationmark.circle")
