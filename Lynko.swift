@@ -103,7 +103,7 @@ final class Model: ObservableObject {
             try PersistenceStore.shared.open()
             if fm.fileExists(atPath: settings.path) {
                 sites = try JSONDecoder().decode([Site].self, from: Data(contentsOf: settings))
-                try PersistenceStore.shared.importLegacySites(sites)
+                sites = try PersistenceStore.shared.importLegacySites(sites)
                 let raw = (try? JSONSerialization.jsonObject(with: Data(contentsOf: settings))) as? [[String: Any]]
                 if raw?.contains(where: { $0["projectID"] == nil }) == true {
                     let archive = dataDir.appendingPathComponent("migration-backup-\(Int(Date().timeIntervalSince1970))")
@@ -112,7 +112,9 @@ final class Model: ObservableObject {
                     try JSONEncoder().encode(sites).write(to: settings, options: .atomic)
                 }
             }
-            try PersistenceStore.shared.importLegacySites(sites)
+            sites = try PersistenceStore.shared.importLegacySites(sites)
+            try PersistenceStore.shared.importUserDefaults()
+            if fm.fileExists(atPath: settings.path) { try JSONEncoder().encode(sites).write(to: settings, options: .atomic) }
         } catch {
             writable = false
             self.error = "No se pudo inicializar la persistencia segura. Los datos originales se conservaron. " + error.localizedDescription
@@ -138,7 +140,7 @@ final class Model: ObservableObject {
         guard let port = (UInt16(8100)...UInt16(9999)).first(where: { p in !sites.contains { $0.port == p } }) else { return }
         let added = Site(root:path,port:port,php:php)
         save(sites + [added])
-        if sites.contains(where:{ $0.id == path }) && Startup.enabled && Startup.includes(added) {
+        if sites.contains(where:{ $0.root == path }) && Startup.enabled && Startup.includes(added) {
             startPHP(added,queue:false)
         }
     }
