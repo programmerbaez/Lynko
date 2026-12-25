@@ -7,3 +7,4 @@ void release_reply(char * _Nonnull);
 bool job_state(uint16_t,bool);
 void shutdown_jobs(void);
 char * _Nonnull debug_action(const char * _Nonnull);
+char * _Nonnull job_snapshot(void);
