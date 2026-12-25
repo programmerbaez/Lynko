@@ -66,6 +66,7 @@ if (defined $root && length $root) {
     emit('','No se encontró la carpeta del sitio. Revisa su ubicación en Finder.') unless -d $root;
     chdir $root or emit('','Lynko no tiene acceso a la carpeta del sitio.');
 }
+my $resolution_deadline=time()+6.5;
 sub works {
     my $path=shift;
     my $pid=fork();
@@ -77,18 +78,33 @@ sub works {
         local $ENV{XDEBUG_MODE}='off';
         exec {$path} $path,'-r','exit(PHP_SAPI === "cli" ? 0 : 1);' or _exit(1);
     }
-    my $end=time()+3;
+    return 0 if time()>=$resolution_deadline;
+    my $end=time()+0.8;
+    $end=$resolution_deadline if $end>$resolution_deadline;
     while(time()<$end) {
         my $result=waitpid($pid,POSIX::WNOHANG());
         return $? == 0 if $result==$pid;
         return 0 if $result<0;
         sleep 0.03;
     }
+    kill 'TERM',$pid;
+    my $grace=time()+0.15;
+    while(time()<$grace) {
+        my $result=waitpid($pid,POSIX::WNOHANG());
+        return 0 if $result==$pid || $result<0;
+        sleep 0.02;
+    }
     kill 9,$pid;
     waitpid($pid,0);
     return 0;
 }
-for my $path (@candidates) { emit($path,'') if works($path) }
+for my $path (@candidates) {
+    last if time()>=$resolution_deadline;
+    emit($path,'') if works($path);
+}
+if (time()>=$resolution_deadline) {
+    emit('','La comprobación de PHP superó el tiempo disponible. Revisa el ejecutable configurado o selecciona otra versión.');
+}
 if (!$automatic) {
     emit('','La versión de PHP fijada para este sitio no funciona. En Sitios → Versión de PHP elige Automático u otro ejecutable.');
 }
