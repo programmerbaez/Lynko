@@ -57,7 +57,7 @@ enum ManagedServiceKind: String, CaseIterable, Identifiable {
     }
     var executableNames: [String] {
         switch self {
-        case .mysql: return ["mysqld", "mariadbd"]
+        case .mysql: return ["mysqld"]
         case .postgres: return ["postgres", "pg_ctl"]
         case .redis: return ["redis-server"]
         case .caddy: return ["caddy"]
@@ -297,6 +297,11 @@ struct ServiceHub: View {
     private func start(_ kind: ManagedServiceKind, _ key: String) {
         guard let executable = ServiceInspector.find(kind.executableNames) else {
             notice = kind.title + " no está instalado o no se detectó en las rutas admitidas."
+            return
+        }
+        if kind == .caddy {
+            guard !model.sites.isEmpty else { notice = "Agrega un proyecto antes de iniciar Caddy."; return }
+            tools.proxy(model.sites)
             return
         }
         let script = resources.appendingPathComponent("service.sh").path
