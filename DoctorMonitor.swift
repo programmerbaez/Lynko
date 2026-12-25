@@ -118,7 +118,7 @@ enum LynkoDoctorEngine {
         result.append(finding("migrations", "Migraciones de persistencia", .ok, "Baja", "El almacén SQLite está inicializado por PersistenceStore.", "No se ejecuta ninguna migración desde Doctor.", "", "Consulta los registros si la inicialización informa errores."))
         return result
     }
-    private static func unameMachine() -> UnsafePointer<CChar> {
+    private static func machineArchitecture() -> String {
         var system = utsname()
         uname(&system)
         return withUnsafePointer(to: &system.machine) { pointer in
