@@ -58,12 +58,16 @@ fn escape_json(value: &str) -> String {
     }
     out
 }
+fn tcp_ready(port: u16) -> bool {
+    let addr = SocketAddr::from(([127, 0, 0, 1], port));
+    TcpStream::connect_timeout(&addr, Duration::from_millis(180)).is_ok()
+}
 fn http_health(port: u16) -> bool {
     let addr = SocketAddr::from(([127, 0, 0, 1], port));
     let Ok(mut stream) = TcpStream::connect_timeout(&addr, Duration::from_millis(120)) else { return false; };
     let _ = stream.set_read_timeout(Some(Duration::from_millis(180)));
     let _ = stream.set_write_timeout(Some(Duration::from_millis(250)));
-    if stream.write_all(b"GET / HTTP/1.0\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n").is_err() { return false; }
+    if stream.write_all(b"GET /up HTTP/1.0\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n").is_err() { return false; }
     let mut line = String::new();
     if BufReader::new(stream).read_line(&mut line).is_err() { return false; }
     let mut parts = line.split_whitespace();
@@ -126,7 +130,7 @@ pub fn spawn(mut command: Command, id: String, owner: String, executable: String
     if http {
         let deadline = Instant::now() + START_TIMEOUT;
         loop {
-            let healthy = {
+            let ready = {
                 let mut jobs = JOBS.lock().map_err(|_| "No se pudo comprobar el arranque".to_string())?;
                 let Some(job) = jobs.iter_mut().find(|job| job.pid == pid) else {
                     return Err("El proceso desapareció durante el arranque".into());
@@ -134,9 +138,15 @@ pub fn spawn(mut command: Command, id: String, owner: String, executable: String
                 if !reconcile(job) {
                     return Err(job.last_error.clone().unwrap_or_else(|| "El proceso terminó durante el arranque".into()));
                 }
-                job.state == State::Healthy
+                // La disponibilidad del proceso no depende de que la aplicación responda
+                // correctamente a una ruta HTTP. Un 5xx degrada el estado, pero no mata PHP.
+                if tcp_ready(job.port) {
+                    job.ready_confirmed = true;
+                    reconcile(job);
+                    true
+                } else { false }
             };
-            if healthy { return Ok(()); }
+            if ready { return Ok(()); }
             if Instant::now() >= deadline {
                 let _ = stop(port);
                 return Err(format!("No hubo respuesta HTTP en 127.0.0.1:{port} dentro de {} segundos", START_TIMEOUT.as_secs()));
@@ -155,7 +165,7 @@ pub fn spawn(mut command: Command, id: String, owner: String, executable: String
 pub fn state(port: u16) -> bool {
     let Ok(mut jobs) = JOBS.lock() else { return false; };
     if let Some(job) = jobs.iter_mut().find(|job| job.port == port) {
-        return reconcile(job) && (!job.http_health || job.state == State::Healthy);
+        return reconcile(job);
     }
     false
 }
@@ -327,7 +337,8 @@ mod tests {
         let server=thread::spawn(move || {
             let (mut stream,_)=listener.accept().unwrap();
             let mut request=[0u8;128];
-            let _=stream.read(&mut request);
+            let count=stream.read(&mut request).unwrap();
+            assert!(String::from_utf8_lossy(&request[..count]).starts_with("GET /up "));
             stream.write_all(b"HTTP/1.1 204 No Content\r\nContent-Length: 0\r\n\r\n").unwrap();
         });
         assert!(http_health(port));
@@ -339,6 +350,22 @@ mod tests {
         assert!(!State::Failed.allows(State::Running));
         assert!(State::Healthy.allows(State::Degraded));
         assert!(State::Stopping.allows(State::Stopped));
+    }
+    #[test]
+    fn degraded_http_health_does_not_report_a_live_process_as_stopped() {
+        let port = 43195;
+        let mut c = Command::new("/bin/sh"); c.args(["-c", "exec sleep 20"]);
+        spawn(c, "degraded-job".into(), "fixture".into(), "/bin/sh".into(), port, 1, "/tmp/degraded.log".into(), false).unwrap();
+        {
+            let mut jobs = JOBS.lock().unwrap();
+            let job = jobs.iter_mut().find(|job| job.port == port).unwrap();
+            job.http_health = true;
+            job.ready_confirmed = true;
+            job.state = State::Degraded;
+            job.last_error = Some("HTTP 500".into());
+        }
+        assert!(state(port), "el proceso sigue vivo aunque la aplicación esté degradada");
+        let _ = stop(port);
     }
     #[test]
     fn snapshot_contains_identity_and_safe_restart_default() {
