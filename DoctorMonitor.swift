@@ -72,7 +72,7 @@ enum LynkoDoctorEngine {
         let version = ProcessInfo.processInfo.operatingSystemVersion
         let mac = "\(version.majorVersion).\(version.minorVersion).\(version.patchVersion)"
         result.append(finding("macos", "Versión de macOS", version.majorVersion == 12 && version.minorVersion >= 7 ? .ok : .warning, "Media", "macOS \(mac)", "Objetivo mínimo: 12.7.6", "Versión distinta de la plataforma validada.", "Usa macOS 12.7.6 o posterior."))
-        let arch = String(cString: unameMachine())
+        let arch = machineArchitecture()
         result.append(finding("arch", "Arquitectura", arch == "x86_64" || arch == "arm64" ? .ok : .warning, "Media", arch, "Arquitectura del proceso Lynko", "", "Usa una arquitectura admitida por la compilación."))
         if let attrs = try? fm.attributesOfFileSystem(forPath: dataDir.path), let free = attrs[.systemFreeSize] as? NSNumber {
             let gb = Double(truncating: free) / 1_073_741_824
@@ -94,7 +94,7 @@ enum LynkoDoctorEngine {
         for (id, title, bin, optional) in [("macports","MacPorts","port",false),("homebrew","Homebrew","brew",true),("php","PHP","php",true),("node","Node.js","node",true),("npm","npm","npm",true),("composer","Composer","composer",true)] {
             let found = executable(bin)
             let check = found.flatMap { command($0, ["--version"]) }
-            let state: DoctorState = check.map { $0.0 == 0 ? .ok : .warning } ?? (optional ? .skipped : .unavailable)
+            let state: DoctorState = check.map { $0.0 == 0 ? .ok : .warning } ?? ((optional || id == "macports") ? .skipped : .unavailable)
             result.append(finding(id, title, state, optional ? "Opcional" : "Media", check?.1.components(separatedBy: .newlines).first ?? (optional ? "No instalado; no es un error si el proyecto no lo necesita." : "No detectado"), found ?? "No se encontró ejecutable en rutas conocidas.", "", optional ? "Instálalo solo si tus proyectos lo requieren." : "Instala MacPorts si dependes de sus paquetes."))
         }
         if let php = executable("php") {
@@ -122,7 +122,7 @@ enum LynkoDoctorEngine {
         var system = utsname()
         uname(&system)
         return withUnsafePointer(to: &system.machine) { pointer in
-            pointer.withMemoryRebound(to: CChar.self, capacity: 1) { $0 }
+            pointer.withMemoryRebound(to: CChar.self, capacity: MemoryLayout.size(ofValue: system.machine)) { String(cString: $0) }
         }
     }
     static func project(_ site: Site) -> [DoctorFinding] {
@@ -136,7 +136,10 @@ enum LynkoDoctorEngine {
             items.append(finding("\(key)-\(site.id)", path, present ? .ok : (optional ? .skipped : .warning), optional ? "Opcional" : "Media", present ? "Presente." : (optional ? "No instalado; depende del proyecto." : "No encontrado."), root.appendingPathComponent(path).path, present ? "" : "Archivo o carpeta ausente.", "Comprueba la estructura Laravel antes de ejecutar comandos."))
         }
         if let env = try? String(contentsOf: root.appendingPathComponent(".env"), encoding: .utf8) {
-            let hasKey = env.split(separator: "\n").contains { $0.hasPrefix("APP_KEY=") && !$0.hasPrefix("APP_KEY=base64:") == false && $0.count > 9 }
+            let hasKey = env.split(separator: "\n").contains { line in
+                guard line.hasPrefix("APP_KEY="), let value = line.split(separator: "=", maxSplits: 1).last else { return false }
+                return !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            }
             items.append(finding("appkey-\(site.id)", "APP_KEY", hasKey ? .ok : .warning, "Alta", hasKey ? "APP_KEY configurada (valor oculto)." : "APP_KEY ausente o vacía.", "Se inspecciona solo la presencia; nunca se muestra su contenido.", "Clave no configurada.", "Genera la clave manualmente con el procedimiento de Laravel; no se ejecuta key:generate."))
         } else { items.append(finding("appkey-\(site.id)", "APP_KEY", .warning, "Alta", "No se pudo leer .env.", "", "Archivo ausente o sin permisos.", "Revisa el archivo .env sin compartir su contenido.")) }
         let portState = portAvailable(site.port) ? DoctorState.ok : .warning
@@ -365,7 +368,7 @@ struct DoctorMonitorPanel: View {
         panel.allowedFileTypes = ["txt"]
         guard panel.runModal() == .OK, let url = panel.url else { return }
         let safe = allFindings.map { "[\($0.state.rawValue)] \($0.name): \($0.detail)\nEvidencia: \($0.evidence)\nCausa: \($0.cause)\nSolución: \($0.remedy)" }.joined(separator: "\n\n")
-        let report = "Lynko \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")\nmacOS \(ProcessInfo.processInfo.operatingSystemVersionString)\nArquitectura \(ProcessInfo.processInfo.machineArchitecture)\nFecha \(Date())\n\n\(safe)\n"
+        let report = "Lynko \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")\nmacOS \(ProcessInfo.processInfo.operatingSystemVersionString)\nArquitectura \(Self.machineArchitecture())\nFecha \(Date())\n\n\(safe)\n"
         do { try report.write(to: url, atomically: true, encoding: .utf8); tools.status = "Informe guardado localmente." }
         catch { tools.status = "No se pudo guardar el informe: " + error.localizedDescription }
     }
