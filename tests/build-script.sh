@@ -2,8 +2,10 @@
 # Exercise compilation dispatch and FFI validation with mock macOS tools.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-temp=$(mktemp -d)
-trap 'rm -rf "$temp"' EXIT
+root=$(mktemp -d)
+temp="$root/Lynko con espacios"
+mkdir -p "$temp"
+trap 'rm -rf "$root"' EXIT
 mkdir -p "$temp/bin" "$temp/Resources"
 cp Compilar.command Bridge.h Info.plist "$temp/"
 echo icon > "$temp/Resources/Lynko.icns"
@@ -28,6 +30,11 @@ cat > "$temp/bin/xcrun" <<'SH'
 #!/bin/bash
 echo "$*" >> "$TRACE"
 case "$1" in
+  lipo)
+    # Monterey: input file first, then the operation and architecture list.
+    [[ $# == 4 && "$2" == "$CARGO_TARGET_DIR/x86_64-apple-darwin/release/liblynko.a" && "$3" == -verify_arch && "$4" == x86_64 ]] || exit 64
+    [[ "${BAD_ARCH:-0}" != 1 ]] || exit 1
+    ;;
   nm)
     sed -nE 's/^.*[[:space:]]([A-Za-z_][A-Za-z0-9_]*)\(.*/\1/p' Bridge.h | while read -r s; do
       [[ "$s" == "${MISSING:-none}" ]] || echo "00000000 T _$s"
@@ -44,4 +51,7 @@ grep -q 'liblynko.a.*-framework SwiftUI' "$TRACE"
 : > "$TRACE"
 if MISSING=job_snapshot bash "$temp/build.sh"; then echo "ERROR: aceptó una FFI incompleta"; exit 1; fi
 ! grep -q 'swiftc -swift-version' "$TRACE"
-echo "OK: compilación Rust desde código y rechazo de FFI incompleta"
+: > "$TRACE"
+if BAD_ARCH=1 bash "$temp/build.sh"; then echo "ERROR: aceptó una arquitectura incorrecta"; exit 1; fi
+! grep -q 'swiftc -swift-version' "$TRACE"
+echo "OK: orden de lipo, rutas con espacios, rechazo de arquitectura incorrecta y FFI incompleta"
