@@ -1,6 +1,7 @@
 import SwiftUI
 import AppKit
 import Darwin
+import UniformTypeIdentifiers
 
 // P05 builds on Tools.shared. It deliberately does not own Process instances:
 // Tools remains the sole process supervisor for long-running services.
