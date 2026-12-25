@@ -56,7 +56,7 @@ enum RuntimeProbe {
         let p=URL(fileURLWithPath:path).standardizedFileURL.path
         let result=run(p,kind == .php ? ["-v"] : ["--version"])
         let first=result.1.components(separatedBy:.newlines).first ?? ""
-        let version=first.range(of:"[0-9]+(?:\\\\.[0-9]+)*",options:.regularExpression).map{String(first[$0])} ?? "desconocida"
+        let version=first.range(of:"[0-9]+(?:\\.[0-9]+)*",options:.regularExpression).map{String(first[$0])} ?? "desconocida"
         let file=run("/usr/bin/file",["-b",p]).1.lowercased()
         let arch=file.contains("arm64") && file.contains("x86_64") ? "universal" : (file.contains("arm64") ? "arm64" : (file.contains("x86_64") ? "x86_64" : "desconocida"))
         let compatible=arch == "universal" || (arch == "x86_64" && runtimeArch == "x64") || (arch == "arm64" && runtimeArch == "arm64")
