@@ -51,6 +51,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
       - name: Perl resolver tests (macOS has no bundled PHP CLI)
         run: perl tests/php-resolver.pl
       - name: Build and package locally

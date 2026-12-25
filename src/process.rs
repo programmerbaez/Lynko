@@ -103,6 +103,7 @@ fn reconcile(job: &mut Job) -> bool {
         }
     }
 }
+#[allow(clippy::too_many_arguments)] // Contrato compartido con el supervisor FFI.
 pub fn spawn(mut command: Command, id: String, owner: String, executable: String,
              port: u16, kind: i32, log: String, http: bool) -> Result<(), String> {
     let mut jobs = JOBS.lock().map_err(|_| "El administrador de procesos no está disponible".to_string())?;

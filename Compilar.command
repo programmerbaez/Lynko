@@ -4,7 +4,7 @@ cd "$(dirname "$0")"
 LOG="$PWD/Compilacion.log"
 exec > >(tee "$LOG") 2>&1
 trap 'status=$?; echo "ERROR: compilación fallida (código $status, línea ${BASH_LINENO[0]:-?}). Registro: $LOG"; exit "$status"' ERR
-export PATH="$HOME/.cargo/bin:/opt/local/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+export PATH="$HOME/.cargo/bin:/opt/homebrew/bin:/opt/homebrew/sbin:/opt/local/bin:/opt/local/sbin:/usr/local/bin:/usr/local/sbin:/usr/bin:/bin:/usr/sbin:/sbin:$PATH"
 export MACOSX_DEPLOYMENT_TARGET=12.7.6
 [[ "$(uname -s)" == Darwin ]] || { echo "ERROR: se requiere macOS."; exit 1; }
 for tool in xcrun swiftc cargo rustc perl plutil codesign otool; do

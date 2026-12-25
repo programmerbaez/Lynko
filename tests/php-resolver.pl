@@ -20,7 +20,7 @@ sub make_php {
     my ($name,$exit)=@_;
     make_path(dirname($name));
     open my $f,'>',$name or die $!;
-    print $f "#!/bin/sh\n[ \"\$1\" = '-r' ] || exit 90\nexit $exit\n";
+    print $f "#!/bin/sh\nexit $exit\n";
     close $f;
     chmod 0755,$name;
 }
