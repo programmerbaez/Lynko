@@ -348,7 +348,7 @@ final class PersistenceStore {
 
 final class LynkoKeychain {
     static let shared = LynkoKeychain()
-    private let service = "dev.baez.Faro"
+    private let service = LynkoIdentity.bundleID
     private init() {}
 
     func store(_ secret: Data, account: String) throws {
@@ -370,6 +370,10 @@ final class LynkoKeychain {
     }
 
     func read(account: String) throws -> Data? {
+        return try read(account: account, from: service)
+    }
+
+    private func read(account: String, from service: String) throws -> Data? {
         let query: [String: Any] = [kSecClass as String: kSecClassGenericPassword,
                                     kSecAttrService as String: service,
                                     kSecAttrAccount as String: account,
@@ -390,6 +394,20 @@ final class LynkoKeychain {
             ("postgres.password", root.appendingPathComponent("postgres/password")),
             ("redis.password", root.appendingPathComponent("redis/password"))
         ]
+        // Copy known historical Keychain entries first, even if the files
+        // have already been removed. Confirm the new entry; keep the original.
+        let accounts = files.map { $0.0 } + ["mysql", "postgres", "redis"].map { $0 + ".laravel-password" }
+        for account in accounts {
+            do {
+                if try read(account: account) == nil,
+                   let old = try read(account: account, from: LynkoIdentity.previousBundleID) {
+                    try store(old, account: account)
+                    guard try read(account: account) == old else {
+                        throw NSError(domain: NSOSStatusErrorDomain, code: Int(errSecInternalComponent))
+                    }
+                }
+            } catch { failures.append(account) }
+        }
         for (account, url) in files where fm.fileExists(atPath: url.path) {
             do {
                 if try read(account: account) == nil { try store(Data(contentsOf: url), account: account) }

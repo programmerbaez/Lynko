@@ -61,8 +61,8 @@ fn launch(
         ]);
     }
     if kind & 4 != 0 {
-        c.env("FARO_AUTOLOAD", dir.join("vendor/autoload.php"))
-            .env("FARO_DUMP", format!("{log}.dump"))
+        c.env("LYNKO_AUTOLOAD", dir.join("vendor/autoload.php"))
+            .env("LYNKO_DUMP", format!("{log}.dump"))
             .arg("-d")
             .arg(format!("auto_prepend_file={tools}/dumps.php"));
     }
@@ -141,7 +141,7 @@ pub extern "C" fn job_snapshot() -> *mut c_char {
 }
 #[test]
 fn worker_lifecycle() {
-    let root = std::env::temp_dir().join(format!("faro-{}", std::process::id()));
+    let root = std::env::temp_dir().join(format!("lynko-{}", std::process::id()));
     for sub in ["public", "vendor"] {
         std::fs::create_dir_all(root.join(sub)).unwrap();
     }
@@ -183,7 +183,7 @@ fn real_php() {
         net::TcpStream,
         time::Duration,
     };
-    let root = std::env::temp_dir().join(format!("faro php {}", std::process::id()));
+    let root = std::env::temp_dir().join(format!("lynko php {}", std::process::id()));
     for sub in ["public", "vendor"] {
         std::fs::create_dir_all(root.join(sub)).unwrap();
     }
@@ -192,7 +192,7 @@ fn real_php() {
     }
     std::fs::write(
         root.join("server.php"),
-        "<?php faro_dump('recibido'); echo 'Faro OK';",
+        "<?php lynko_dump('recibido'); echo 'Lynko OK';",
     )
     .unwrap();
     let port = TcpListener::bind("127.0.0.1:0")
@@ -203,7 +203,9 @@ fn real_php() {
     let log = root.join("prueba.log");
     launch(
         root.to_str().unwrap(),
-        &std::env::var("FARO_PHP").unwrap_or_else(|_| "php".into()),
+        &std::env::var("LYNKO_PHP")
+            .or_else(|_| std::env::var("FARO_PHP"))
+            .unwrap_or_else(|_| "php".into()),
         log.to_str().unwrap(),
         port,
         4,
@@ -226,7 +228,7 @@ fn real_php() {
     }
     job_state(port, true);
     assert!(
-        answer.contains("Faro OK"),
+        answer.contains("Lynko OK"),
         "{} {:?}",
         answer,
         std::fs::read_to_string(log)

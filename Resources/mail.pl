@@ -45,7 +45,7 @@ sub param {
 sub read_file {
     my ($path,$max,$truncate)=@_;
     return undef if !defined($path) || -l $path || !-f $path || $path !~ /\.eml$/i;
-    my $root=abs_path($ENV{FARO_MAIL_ROOT}//'') or return undef;
+    my $root=abs_path($ENV{LYNKO_MAIL_ROOT}//$ENV{FARO_MAIL_ROOT}//'') or return undef;
     my $real=abs_path($path) or return undef;
     return undef unless index($real,$root.'/')==0;
     my $size=-s $real;
@@ -65,14 +65,14 @@ sub add_rule {
     $rules{lc $key}{$root}=1;
 }
 sub load_sites {
-    my $file=$ENV{FARO_MAIL_SITES} or return;
+    my $file=($ENV{LYNKO_MAIL_SITES}//$ENV{FARO_MAIL_SITES}) or return;
     open my $sites,'<:raw',$file or return;
     my $list=eval { local $/; decode_json(<$sites>) };
     return unless ref($list) eq 'ARRAY';
     for my $site (@$list) {
         my $root=$site->{root} or next;
         my $path=encode_utf8($root);
-        add_rule('host:faro-'.substr(sha256_hex($path),0,16).'.test',$root);
+        for my $prefix ('lynko','faro') { add_rule('host:'.$prefix.'-'.substr(sha256_hex($path),0,16).'.test',$root); }
         next unless -f "$path/.env";
         open my $env,'<:encoding(UTF-8)',"$path/.env" or next;
         my %v;
@@ -82,7 +82,7 @@ sub load_sites {
         }
         my $host=$v{MAIL_EHLO_DOMAIN}||'';
         if (!$host && ($v{APP_URL}//'') =~ m{^https?://([\w.-]+)}i) { $host=$1 }
-        add_rule("host:$host",$root) if $host && $host !~ /^(?:localhost|[\d.]+|faro-.*\.test)$/i;
+        add_rule("host:$host",$root) if $host && $host !~ /^(?:localhost|[\d.]+|(?:lynko|faro)-.*\.test)$/i;
         my $name=$v{MAIL_FROM_NAME}//'';
         my $app=$v{APP_NAME}//'';
         $name =~ s/\x24\{APP_NAME\}/$app/g;
@@ -97,7 +97,7 @@ sub project {
     if ($id =~ /--([a-z0-9.-]+)\.eml$/i) {
         my $host=$1;
         push @keys,"host:$host";
-        return undef if $host =~ /^faro-[a-f0-9]{16}\.test$/i && !$rules{"host:$host"};
+        return undef if $host =~ /^(?:lynko|faro)-[a-f0-9]{16}\.test$/i && !$rules{"host:$host"};
     }
     if ($sender =~ /^"?([^"<>]*?)"?\s*<([^<>]+)>$/) {
         push @keys,"pair:$1<$2>","from:$2";

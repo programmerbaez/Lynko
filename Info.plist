@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <plist version="1.0"><dict>
-<key>CFBundleIdentifier</key><string>dev.baez.Faro</string>
+<key>CFBundleIdentifier</key><string>dev.baez.Lynko</string>
 <key>CFBundleName</key><string>Lynko</string>
 <key>CFBundleDisplayName</key><string>Lynko</string>
 <key>CFBundleIconFile</key><string>Lynko.icns</string>
 <key>CFBundleExecutable</key><string>Lynko</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleVersion</key><string>19</string>
+<key>CFBundleVersion</key><string>20</string>
 <key>CFBundleShortVersionString</key><string>1.2.0</string>
 <key>LSMinimumSystemVersion</key><string>12.7.6</string>
 <key>NSHighResolutionCapable</key><true/>

@@ -3,7 +3,7 @@ import AppKit
 import Darwin
 
 let fm = FileManager.default
-let dataDir = fm.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Faro")
+let dataDir = fm.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Lynko")
 let inbox = dataDir.appendingPathComponent("Mail")
 let settings = dataDir.appendingPathComponent("sites.json")
 let mailConfig = """
@@ -105,6 +105,9 @@ final class Model: ObservableObject {
             if fm.fileExists(atPath: settings.path) {
                 let original = try Data(contentsOf: settings)
                 sites = try JSONDecoder().decode([Site].self, from: original)
+                for index in sites.indices {
+                    sites[index].php = LynkoIdentity.migratedRuntimePath(sites[index].php, in: dataDir.deletingLastPathComponent())
+                }
                 let raw = (try? JSONSerialization.jsonObject(with: original)) as? [[String: Any]]
                 needsIdentityRewrite = raw?.contains(where: { $0["projectID"] == nil }) == true
                 if needsIdentityRewrite {

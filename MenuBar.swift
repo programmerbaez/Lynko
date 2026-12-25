@@ -1,5 +1,6 @@
 import UserNotifications
 import AppKit
+import Darwin
 import SwiftUI
 
 enum Startup {
@@ -140,7 +141,7 @@ final class Delegate:NSObject,NSApplicationDelegate,NSMenuDelegate,NSWindowDeleg
         main.delegate = self
         main.setContentSize(NSSize(width:1050,height:690))
         main.center()
-        main.setFrameAutosaveName("FaroMain")
+        main.setFrameAutosaveName("LynkoMain")
         window = main
         let item = NSStatusBar.system.statusItem(withLength:NSStatusItem.squareLength)
         item.button?.image = menuIcon()
@@ -240,7 +241,7 @@ final class Delegate:NSObject,NSApplicationDelegate,NSMenuDelegate,NSWindowDeleg
                 }
                 let initializing = ["mysql","postgres","redis"].first { key in
                     guard let process = tools.tasks[key], process.isRunning else { return false }
-                    let markerURL = tools.local(key + "/service.pid")
+                    let markerURL = local(key + "/service.pid")
                     let marker = (try? String(contentsOf:markerURL,encoding:.utf8)) ?? ""
                     let attributes = try? FileManager.default.attributesOfItem(atPath:markerURL.path)
                     let modified = attributes?[.modificationDate] as? Date
@@ -420,7 +421,38 @@ final class Delegate:NSObject,NSApplicationDelegate,NSMenuDelegate,NSWindowDeleg
     }
 }
 
-@main struct LynkoApp:App {
+@main enum LynkoEntry {
+    @MainActor
+    static func main() {
+        // Before SwiftUI creates its delegate, models, AppStorage, or SMTP.
+        let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        do {
+            umask(0o077)
+            let currentPID = ProcessInfo.processInfo.processIdentifier
+            let other = NSWorkspace.shared.runningApplications.contains {
+                ($0.bundleIdentifier == LynkoIdentity.previousBundleID || $0.bundleIdentifier == LynkoIdentity.bundleID) &&
+                $0.processIdentifier != currentPID
+            }
+            if other {
+                throw NSError(domain: LynkoIdentity.bundleID, code: 1, userInfo: [NSLocalizedDescriptionKey: "Cierra la otra instancia de Lynko o su versión anterior con ⌘Q antes de continuar."])
+            }
+            try LynkoIdentity.migrateStorage(in: support, checkStopped: LynkoIdentity.requireStoppedServices)
+            try LynkoIdentity.migratePreferences(in: support)
+        } catch {
+            NSApplication.shared.setActivationPolicy(.regular)
+            NSApplication.shared.activate(ignoringOtherApps: true)
+            let alert = NSAlert()
+            alert.alertStyle = .critical
+            alert.messageText = "No se pudo preparar el almacenamiento de Lynko"
+            alert.informativeText = error.localizedDescription
+            alert.runModal()
+            return
+        }
+        LynkoApp.main()
+    }
+}
+
+struct LynkoApp:App {
     @NSApplicationDelegateAdaptor(Delegate.self) var delegate
     var body:some Scene {
         Settings { LynkoSettings() }

@@ -9,7 +9,7 @@ extension Site {
     var mailDomain:String {
         let digest = SHA256.hash(data:Data(root.utf8))
         let tag = digest.prefix(8).map { String(format:"%02x",$0) }.joined()
-        return "faro-" + tag + ".test"
+        return "lynko-" + tag + ".test"
     }
 }
 
@@ -35,8 +35,8 @@ private func mailData(_ mode:String,_ args:[String]) throws -> Data {
     task.executableURL = URL(fileURLWithPath:"/usr/bin/perl")
     task.arguments = [resources.appendingPathComponent("mail.pl").path,mode] + args
     var env = ProcessInfo.processInfo.environment
-    env["FARO_MAIL_SITES"] = settings.path
-    env["FARO_MAIL_ROOT"] = inbox.path
+    env["LYNKO_MAIL_SITES"] = settings.path
+    env["LYNKO_MAIL_ROOT"] = inbox.path
     task.environment = env
     task.standardOutput = pipe
     task.standardInput = FileHandle.nullDevice
@@ -51,7 +51,7 @@ final class MailStore:ObservableObject {
     @Published private(set) var items:[Envelope] = []
     @Published var error = ""
     @Published private(set) var opened = Set(UserDefaults.standard.stringArray(forKey:"openedMail") ?? [])
-    private let queue = DispatchQueue(label:"dev.baez.Faro.inbox",qos:.utility)
+    private let queue = DispatchQueue(label:"dev.baez.Lynko.inbox",qos:.utility)
     private var observer:DispatchSourceFileSystemObject?
     private var scheduled:DispatchWorkItem?
     private var cache:[String:Envelope] = [:]

@@ -1,8 +1,8 @@
 <?php
 // Only loaded by PHP processes started with capture enabled.
-if (!function_exists('faro_dump')) {
-    function faro_dump(...$values) {
-        $file = getenv('FARO_DUMP');
+if (!function_exists('lynko_dump')) {
+    function lynko_dump(...$values) {
+        $file = getenv('LYNKO_DUMP') ?: getenv('FARO_DUMP');
         if (!$file) return;
         $frame = debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS, 1)[0];
         $entry = date('H:i:s').' '.($frame['file'] ?? '?').':'.($frame['line'] ?? 0)."\n";
@@ -22,13 +22,17 @@ if (!function_exists('faro_dump')) {
         @file_put_contents($file, substr($entry, 0, 65536)."\n", FILE_APPEND | LOCK_EX);
     }
 }
-$autoload = getenv('FARO_AUTOLOAD');
+// Alias retained for existing project code; new examples use lynko_dump.
+if (!function_exists('faro_dump')) {
+    function faro_dump(...$values) { lynko_dump(...$values); }
+}
+$autoload = getenv('LYNKO_AUTOLOAD') ?: getenv('FARO_AUTOLOAD');
 if ($autoload && is_file($autoload)) {
     require_once $autoload;
     if (class_exists(\Symfony\Component\VarDumper\VarDumper::class)) {
         \Symfony\Component\VarDumper\VarDumper::setHandler(static function ($value, $label = null) {
-            if ($label !== null) faro_dump($label, $value);
-            else faro_dump($value);
+            if ($label !== null) lynko_dump($label, $value);
+            else lynko_dump($value);
         });
     }
 }

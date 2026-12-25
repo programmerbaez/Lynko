@@ -4,14 +4,14 @@
 
 **Local development, simplified.**
 
-Lynko es el nuevo nombre de Faro. Cierra Faro con ⌘Q y ejecuta `bash Compilar.command` para generar `dist/Lynko.app`. El primer cambio de nombre requiere recompilar. Conserva `~/Library/Application Support/Faro` y el identificador `dev.baez.Faro` para reutilizar los sitios, correos, preferencias y servicios. Evita abrir ambas apps al mismo tiempo.
+**Migración de identidad (1.2.0, build 20).** Cierra Lynko/Faro con ⌘Q y detén todos sus servicios antes de compilar. En el primer inicio, Lynko traslada la carpeta histórica completa a `~/Library/Application Support/Lynko` y utiliza el identificador `dev.baez.Lynko`. Conserva un enlace simbólico histórico para rutas absolutas existentes y copia las preferencias sin sobrescribir valores nuevos. No ejecutes ambas versiones simultáneamente. Consulta [la guía de migración](docs/IDENTITY-MIGRATION.md) antes de abrir esta compilación.
 
-Aplicación independiente para desarrollo local con Laravel. Rust gestiona PHP, SMTP y el protocolo DBGp. SwiftUI presenta el panel y controla las herramientas externas. Se incluyen el código y la biblioteca Intel comprimida en `Intel/libfaro.a.gz`. Al ejecutar `bash Compilar.command` se descomprime y se comprueba su SHA-256 automáticamente. No se distribuyen binarios de Herd.
+Aplicación independiente para desarrollo local con Laravel. Rust gestiona PHP, SMTP y el protocolo DBGp. SwiftUI presenta el panel y controla las herramientas externas. `bash Compilar.command` siempre compila Rust desde el código con Cargo, verifica la arquitectura y todos los símbolos FFI de Bridge.h, y enlaza `liblynko.a`. Se retiró la biblioteca Intel obsoleta. No se distribuyen binarios de Herd.
 
 
 ## Persistencia y seguridad (1.2.0)
 
-Lynko inicializa lynko.sqlite dentro de ~/Library/Application Support/Faro, conserva sites.json como formato de compatibilidad y asigna UUID a cada proyecto. Las preferencias antiguas de UserDefaults se copian como Property Lists codificadas; la interfaz existente sigue leyendo UserDefaults en esta versión. El catálogo y los originales históricos no se eliminan.
+Lynko inicializa lynko.sqlite dentro de ~/Library/Application Support/Lynko, conserva sites.json como formato de compatibilidad y asigna UUID a cada proyecto. Las preferencias antiguas de UserDefaults se copian como Property Lists codificadas; la interfaz existente sigue leyendo UserDefaults en esta versión. El catálogo y los originales históricos no se eliminan.
 
 La capa SQLite aplica migraciones transaccionales, modo WAL, sincronización FULL, claves foráneas y permisos restrictivos. Lynko copia credenciales históricas detectadas al Keychain sin borrar los archivos originales; los servicios siguen usando esos archivos hasta completar una migración de consumo. Las contraseñas históricas de MySQL/PostgreSQL/Redis y los archivos laravel.env no se borran ni se reemplazan automáticamente.
 
@@ -46,20 +46,20 @@ Para comprobar el detector con ejecutables simulados usa `perl tests/php-resolve
 
 ## Actualizaciones desde GitHub
 
-La primera instalación desde el código fuente de 1.1.0 requiere ejecutar `bash Compilar.command` una vez. Cierra la versión anterior antes de compilar. El panel Actualizaciones consulta https://api.github.com/repos/programmerbaez/Lynko/releases/latest sin token y sigue hasta cinco redirecciones HTTPS. El botón Buscar ahora funciona bajo demanda. La consulta diaria es opcional y solo se realiza mientras Lynko está abierto. La descarga e instalación requieren tu intervención.
+La instalación que cambia el identificador a dev.baez.Lynko requiere una actualización manual desde el código fuente: la versión anterior verifica el identificador histórico. Ejecuta `bash Compilar.command` una vez. Cierra la versión anterior antes de compilar. El panel Actualizaciones consulta https://api.github.com/repos/programmerbaez/Lynko/releases/latest sin token y sigue hasta cinco redirecciones HTTPS. El botón Buscar ahora funciona bajo demanda. La consulta diaria es opcional y solo se realiza mientras Lynko está abierto. La descarga e instalación requieren tu intervención.
 
 Lynko comprueba etiquetas estables con tres números, por ejemplo v1.1.0. Los commits a main, los borradores, las versiones preliminares y los ZIP de código fuente que genera GitHub no se instalan. Si no hay publicaciones, Lynko lo indica. Cuando hay una versión superior, muestra las notas y el enlace. Selecciona Descargar y luego Instalar y reiniciar para confirmar. Lynko detiene los sitios, las colas y los servicios que gestiona. Si una instalación o inicialización sigue en curso después de 60 segundos o un proceso tarda más de 30 segundos en cerrar, conserva la descarga y permite reintentar.
 
 El actualizador exige un ZIP de hasta 256 MiB del mismo repositorio, con el SHA-256 que informa GitHub. Revisa el identificador de aplicación, la arquitectura, la versión, el mínimo de macOS y la firma local. La firma ad hoc no autentica al responsable del proyecto. El SHA-256 procede del mismo servicio que aloja el archivo. Instala solo si confías en quien controla las publicaciones. No se omiten los controles de macOS.
 
-El reemplazo usa permisos de usuario. Si la carpeta no admite escritura, se puede abrir la descarga verificada y copiar la aplicación manualmente. El asistente deja una copia Lynko-anterior-fecha.app junto a Lynko.app. Si falla la sustitución o el comando de apertura, intenta restaurarla. No detecta fallos posteriores al arranque. Para volver manualmente, cierra Lynko, aparta la versión nueva y renombra la copia a Lynko.app. Los sitios, servicios y correos permanecen en ~/Library/Application Support/Faro. El registro del reinicio es Actualizacion.log en esa carpeta. Las descargas se conservan en Updates. Puedes retirarlas con Lynko cerrado.
+El reemplazo usa permisos de usuario. Si la carpeta no admite escritura, se puede abrir la descarga verificada y copiar la aplicación manualmente. El asistente deja una copia Lynko-anterior-fecha.app junto a Lynko.app. Si falla la sustitución o el comando de apertura, intenta restaurarla. No detecta fallos posteriores al arranque. Para volver manualmente, cierra Lynko, aparta la versión nueva y renombra la copia a Lynko.app. Los sitios, servicios y correos permanecen en ~/Library/Application Support/Lynko. El registro del reinicio es Actualizacion.log en esa carpeta. Las descargas se conservan en Updates. Puedes retirarlas con Lynko cerrado.
 
 ### Preparar una publicación en tu Mac
 
-1. Para la versión 1.1.0, comprueba que Info.plist indica 1.1.0 en CFBundleShortVersionString y 18 en CFBundleVersion. El número de la biblioteca Rust es independiente.
+1. Para la versión 1.2.0, comprueba que Info.plist indica 1.2.0 en CFBundleShortVersionString y 20 en CFBundleVersion. El número de la biblioteca Rust es independiente.
 2. Ejecuta `bash Empaquetar.command` desde la carpeta del proyecto. Genera el ZIP de Lynko.app y su archivo .sha256 en dist. No envía archivos a GitHub.
-3. En un repositorio con al menos un commit crea una publicación estable en https://github.com/programmerbaez/Lynko/releases/new con la etiqueta v1.1.0. Adjunta el archivo exacto Lynko-1.1.0-macOS-x86_64.zip para Intel. Para Apple Silicon genera y adjunta Lynko-1.1.0-macOS-arm64.zip en un Mac de esa arquitectura. También se acepta un binario universal empaquetado con el sufijo universal. El .sha256 es para comprobación manual. Lynko usa digest de la API. Marca la publicación como la más reciente.
-4. Desde Lynko 1.0.0 pulsa Buscar ahora. La prueba local `perl tests/updates.pl` cubre la selección de paquetes sin publicar nada. El reemplazo y la apertura en Monterey requieren una prueba en macOS.
+3. En un repositorio con al menos un commit crea una publicación estable en https://github.com/programmerbaez/Lynko/releases/new con la etiqueta v1.2.0. Adjunta el archivo exacto Lynko-1.2.0-macOS-x86_64.zip para Intel. Para Apple Silicon genera y adjunta Lynko-1.2.0-macOS-arm64.zip en un Mac de esa arquitectura. También se acepta un binario universal empaquetado con el sufijo universal. El .sha256 es para comprobación manual. Lynko usa digest de la API. Marca la publicación como la más reciente.
+4. Después de instalar manualmente la compilación con identidad nueva, pulsa Buscar ahora para futuras versiones. La prueba local `perl tests/updates.pl` cubre la selección de paquetes sin publicar nada. El reemplazo y la apertura en Monterey requieren una prueba en macOS.
 
 ## Cambios en 0.5.0
 
@@ -76,7 +76,7 @@ El reemplazo usa permisos de usuario. Si la carpeta no admite escritura, se pued
 2. Elige la rama y despliega la versión para escoger un parche concreto. El filtro de búsqueda acepta prefijos como 8.4 o 22.14. El estado local se obtiene ejecutando --version en las ubicaciones conocidas. Instalar o compilar requiere una acción explícita. No cierres Lynko durante la operación. Revisa la salida debajo del panel.
 3. **Node.js** usa archivos oficiales darwin-x64 o darwin-arm64 según la arquitectura de Lynko. Para las ramas 24 a 26 se exige macOS 13.5. Otras ramas con archivo y npm son candidatas, sin garantía de ejecución. El instalador verifica SHA-256 con el manifiesto oficial, la versión del ejecutable y el arranque de npm antes de mover el directorio a su ubicación final. Actualizar instala en paralelo. En Intel con Monterey empieza por la última revisión disponible de la rama 22. En Apple Silicon compila Lynko de manera nativa.
 4. **PHP** consulta también el índice local de MacPorts. Usa Sincronizar MacPorts si está desactualizado. Instalar desde MacPorts añade extensiones. Actualizar desde MacPorts puede cambiar el ejecutable compartido de la rama para otros proyectos. Los permisos del administrador se solicitan desde macOS. Para parches diferentes, la opción Compilar está disponible para PHP 7 o superior si el índice incluye el SHA-256 del tar.gz. Antes usa Dependencias para compilar. Requiere las herramientas de Apple y MacPorts. Se compila el CLI con dos tareas y se verifican versión y extensiones básicas. El CLI privado no incluye Xdebug ni PDO PostgreSQL. Usa la variante MacPorts si los necesitas. Los fallos por SDK y bibliotecas antiguas se ven en el registro. La existencia de fuentes no acredita compatibilidad.
-5. Pulsa Usar para seleccionar un ejecutable local. Node.js se aplica a las próximas tareas de Lynko. El PHP global se aplica a sitios nuevos. Para cambiar uno existente detén PHP y la cola, abre Sitios y elige su ejecutable. Los directorios privados están en ~/Library/Application Support/Faro/Runtimes. Lynko no edita tu perfil de Terminal. Las versiones antiguas pueden tener vulnerabilidades conocidas.
+5. Pulsa Usar para seleccionar un ejecutable local. Node.js se aplica a las próximas tareas de Lynko. El PHP global se aplica a sitios nuevos. Para cambiar uno existente detén PHP y la cola, abre Sitios y elige su ejecutable. Los directorios privados están en ~/Library/Application Support/Lynko/Runtimes. Lynko no edita tu perfil de Terminal. Las versiones antiguas pueden tener vulnerabilidades conocidas.
 6. La prueba sin red se ejecuta con `bash tests/catalog.sh`. Comprueba clasificación, filtros, detección y rutas con espacios. Durante el desarrollo se consultaron ambos índices y se descargó y verificó el archivo oficial de Node 22.14.0 Intel. El enlace SwiftUI y las instalaciones en Monterey quedan pendientes de prueba en un Mac.
 
 ## Interfaz de Lynko 1.1.0
@@ -95,7 +95,7 @@ Cierra Lynko y extrae el ZIP en una carpeta nueva. Conserva la carpeta de datos 
 
 1. Extrae la carpeta completa. Cierra la versión anterior. Abre Terminal, escribe `cd `, arrastra la carpeta del proyecto y pulsa Intro.
 2. Ejecuta `bash Compilar.command`. Se requieren las herramientas de Apple con un SDK de macOS y Swift 5.7 o compatible. Si no están instaladas, usa `xcode-select --install`. No uses sudo para compilar ni abrir la app.
-3. El script verifica Intel/libfaro.a, compila SwiftUI, firma localmente y abre dist/Lynko.app. Puedes copiarla a Aplicaciones. No está notarizada. Para reconstruir también Rust usa `FARO_REBUILD=1 bash Compilar.command` con Cargo nativo. En Apple Silicon se necesita Cargo.
+3. El script requiere Cargo nativo tanto en Intel como en Apple Silicon, ejecuta pruebas Rust, compila la biblioteca desde fuentes, comprueba los símbolos FFI, compila SwiftUI, firma localmente y abre dist/Lynko.app. Puedes copiarla a Aplicaciones. No está notarizada.
 4. Si algo falla, consulta Compilacion.log y ejecuta `bash Diagnostico.command`. Revisa Diagnostico.txt antes de compartirlo. Incluye versiones, extensiones y salida del compilador. No recopila el contenido de .env, mensajes o bases de datos.
 5. Abre General y luego PHP. Si ya tienes PHP, usa la ruta absoluta que devuelve `which php`. Para instalar herramientas desde los botones se necesita [MacPorts](https://www.macports.org/install.php) para Monterey en /opt/local y acceso a internet. Su disponibilidad depende del catálogo y del sistema. No se requiere Homebrew. Si un paquete falla, revisa Salida de admin. Espera a que termine antes de iniciar otra instalación.
 
@@ -121,17 +121,17 @@ Instala cada motor, pulsa Iniciar, espera el mensaje de disponibilidad en su reg
 
 | Motor | Puerto local | Base | Directorio de datos |
 | --- | --- | --- | --- |
-| MySQL 8 | 13306 | faro | mysql |
+| MySQL 8 | 13306 | lynko (nuevas instalaciones) | mysql |
 | PostgreSQL 16 | 15432 | postgres | postgres |
 | Redis | 16379 | — | redis |
 
-Las instalaciones de MacPorts se comparten con el sistema. Los datos se crean aparte en ~/Library/Application Support/Faro. Se generan contraseñas en archivos privados sin cifrar. PostgreSQL usa el administrador del clúster local. MySQL prepara un usuario para faro y un administrador separado. Redis requiere un cliente compatible en PHP. No borres las credenciales ni los datos sin respaldo. Detén servicios antes de cerrar y espera a que finalicen. No interrumpas la inicialización.
+Las instalaciones de MacPorts se comparten con el sistema. Los datos se crean aparte en ~/Library/Application Support/Lynko. Se generan contraseñas en archivos privados sin cifrar. PostgreSQL usa el administrador del clúster local. Los clústeres nuevos de MySQL y PostgreSQL usan el usuario lynko; los clústeres existentes conservan su identidad SQL anterior para no romper proyectos. MySQL utiliza un administrador separado. Redis requiere un cliente compatible en PHP. No borres las credenciales ni los datos sin respaldo. Detén servicios antes de cerrar y espera a que finalicen. No interrumpas la inicialización.
 
 La cola ejecuta artisan queue:work con un intento y puede modificar datos reales. Usa una cola de desarrollo aislada. Detener PHP o salir puede interrumpir un trabajo en curso.
 
 ## Dumps y depurador
 
-Detén PHP y la cola para cambiar estas opciones. Activa la captura y reinicia el sitio. Prueba `faro_dump(['estado' => 'OK']);` dentro de una ruta local. El ayudante solo existe cuando Lynko activa la captura. Quita la llamada al terminar. También instala un manejador de Symfony para dump() que el framework puede sustituir. Los archivos .dump rotan al superar aproximadamente 5 MiB. La copia .old no se borra al limpiar la vista.
+Detén PHP y la cola para cambiar estas opciones. Activa la captura y reinicia el sitio. Prueba `lynko_dump(['estado' => 'OK']);` dentro de una ruta local. El ayudante solo existe cuando Lynko activa la captura. La función anterior se mantiene como alias para proyectos existentes. Quita la llamada al terminar. También instala un manejador de Symfony para dump() que el framework puede sustituir. Los archivos .dump rotan al superar aproximadamente 5 MiB. La copia .old no se borra al limpiar la vista.
 
 Instala Xdebug para la misma versión de PHP y verifica que aparezca en el diagnóstico. Activa el sitio en Depurador, inicia PHP, pulsa Escuchar y después Abrir con disparador. Espera la trama inicial, elige el archivo PHP y una línea ejecutable, añade el punto y pulsa Continuar. Usa Pila, Variables y Avanzar. La salida es XML DBGp y algunos valores se muestran codificados en base64. Los puntos se crean por sesión. La escucha es local en el puerto 9003 hasta salir. Cierra otros clientes que ocupen ese puerto.
 
@@ -139,7 +139,7 @@ Instala Xdebug para la misma versión de PHP y verifica que aparezca en el diagn
 
 En Linux se ejecutaron cinco pruebas con PHP 8.4 y Xdebug 3.4.5, incluida una petición HTTP con captura y un punto de interrupción con lectura de variables. Se comprobó también un proxy Caddy con certificado local, un PING autenticado a Redis y una consulta en PostgreSQL 17 con rutas adaptadas al entorno. Se compiló la biblioteca para x86_64-apple-darwin. Se analizó la sintaxis Swift sin el SDK de Apple.
 
-Para repetir las pruebas de integración con PHP y Xdebug cargado usa `FARO_PHP=/opt/local/bin/php84 cargo test -- --include-ignored --test-threads=1`. Las pruebas ordinarias se ejecutan con `cargo test --locked`.
+Para repetir las pruebas de integración con PHP y Xdebug cargado usa `LYNKO_PHP=/opt/local/bin/php84 cargo test -- --include-ignored --test-threads=1`. Las pruebas ordinarias se ejecutan con `cargo test --locked`.
 
 Quedan por verificar en macOS la compilación y el enlace de SwiftUI, los permisos, la instalación con MacPorts, MySQL, PostgreSQL 16, el llavero, los túneles y la integración completa con tu proyecto Laravel. No se ha publicado ningún sitio durante las pruebas.
 

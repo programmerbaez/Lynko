@@ -4,7 +4,7 @@ cd "$(dirname "$0")/.."
 root=$(mktemp -d)
 trap 'rm -rf "$root"' EXIT
 export HOME="$root/Test Home"
-base="$HOME/Library/Application Support/Faro/Runtimes"
+base="$HOME/Library/Application Support/Lynko/Runtimes"
 mkdir -p "$base/catalog" "$base/node/22.1.0/bin"
 printf '#!/bin/bash\necho v22.1.0\n' > "$base/node/22.1.0/bin/node"
 chmod +x "$base/node/22.1.0/bin/node"

@@ -13,7 +13,7 @@ umask 0077;
 my ($kind,$mode,$arch,$os,$active)=@ARGV;
 die "Argumentos inválidos" unless $kind =~ /^(node|php)$/ && $arch =~ /^(x64|arm64)$/;
 my $home=$ENV{HOME};
-my $base="$home/Library/Application Support/Faro/Runtimes";
+my $base="$home/Library/Application Support/Lynko/Runtimes";
 my $cache="$base/catalog";
 make_path($cache);
 my $json=JSON::PP->new->utf8;

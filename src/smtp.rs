@@ -144,7 +144,7 @@ fn session(mut s: TcpStream, folder: &Path) -> io::Result<()> {
 }
 #[test]
 fn capture() {
-    let dir = std::env::temp_dir().join(format!("faro-test-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("lynko-test-{}", std::process::id()));
     fs::create_dir_all(&dir).unwrap();
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let mut c = TcpStream::connect(listener.local_addr().unwrap()).unwrap();

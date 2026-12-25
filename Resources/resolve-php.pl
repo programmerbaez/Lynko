@@ -46,8 +46,8 @@ my $automatic=($site eq '' || $site eq 'php');
 my $explicit=$automatic ? $preferred : $site;
 my @folders=("$home/Library/Application Support/Herd/bin","$home/.config/herd/bin",
     '/opt/local/bin','/usr/local/bin','/opt/homebrew/bin','/usr/bin',
-    grep {m{^/} && !m{/\.\.?(/|$)}} split /:/,($ENV{FARO_INHERITED_PATH}//''));
-my $managed="$home/Library/Application Support/Faro/Runtimes/php";
+    grep {m{^/} && !m{/\.\.?(/|$)}} split /:/,($ENV{LYNKO_INHERITED_PATH}//$ENV{FARO_INHERITED_PATH}//''));
+my $managed="$home/Library/Application Support/Lynko/Runtimes/php";
 if ($explicit =~ m{^/}) { add($explicit) }
 elsif ($explicit =~ /^php[0-9]{2,3}$/) { add("$_/$explicit") for @folders }
 if ($automatic || $mode eq 'list') {

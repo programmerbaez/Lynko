@@ -27,7 +27,7 @@ app=unpacked/Lynko.app
 [[ -d "$app" && -z "$(find "$app" -type l -print)" ]] || { echo 'Paquete con enlaces no admitidos'; exit 1; }
 info="$app/Contents/Info.plist"
 read_key() { /usr/libexec/PlistBuddy -c "Print :$1" "$info"; }
-[[ $(read_key CFBundleIdentifier) == dev.baez.Faro && $(read_key CFBundleExecutable) == Lynko && $(read_key CFBundleShortVersionString) == "$version" ]] || { echo 'Identidad o versión incorrecta'; exit 1; }
+[[ $(read_key CFBundleIdentifier) == dev.baez.Lynko && $(read_key CFBundleExecutable) == Lynko && $(read_key CFBundleShortVersionString) == "$version" ]] || { echo 'Identidad o versión incorrecta'; exit 1; }
 minimum=$(read_key LSMinimumSystemVersion)
 perl -e 'my @os=split /\./,$ARGV[0]; my @min=split /\./,$ARGV[1]; for(0..2){exit 1 if ($os[$_]//0)<($min[$_]//0);exit 0 if ($os[$_]//0)>($min[$_]//0)}' "$(sw_vers -productVersion)" "$minimum" || { echo "Requiere macOS $minimum"; exit 1; }
 lipo "$app/Contents/MacOS/Lynko" -verify_arch "$arch" || { echo 'Arquitectura incompatible'; exit 1; }

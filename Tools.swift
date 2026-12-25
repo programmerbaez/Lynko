@@ -330,14 +330,15 @@ final class Tools: ObservableObject {
     }
     func hosts(_ site:Site,_ add:Bool) {
         let name = site.host
-        let marker = "# Faro-" + String(site.port)
+        let marker = "# Lynko-" + String(site.port)
+        let legacyMarker = "# Faro-" + String(site.port)
         if add {
             guard let content = try? String(contentsOfFile:"/etc/hosts",encoding:.utf8) else { status = "No se pudo leer hosts"; return }
             guard !content.contains(name) else { status = "El dominio ya figura en hosts"; return }
             admin("printf '\n127.0.0.1 \(name) \(marker)\n' >> /etc/hosts","Agregar dominio local")
         } else {
             let literal = name.replacingOccurrences(of:".",with:"[.]")
-            admin("/usr/bin/sed -i '' '/^127[.]0[.]0[.]1 \(literal) \(marker)$/d' /etc/hosts","Retirar únicamente la entrada de Lynko")
+            admin("/usr/bin/sed -i '' -e '/^127[.]0[.]0[.]1 \(literal) \(marker)$/d' -e '/^127[.]0[.]0[.]1 \(literal) \(legacyMarker)$/d' /etc/hosts","Retirar únicamente la entrada de Lynko")
         }
     }
     func proxy(_ sites:[Site]) {

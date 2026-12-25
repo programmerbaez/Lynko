@@ -161,12 +161,14 @@ fn real_debug() {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     listener.set_nonblocking(true).unwrap();
     let port = listener.local_addr().unwrap().port();
-    let root = std::env::temp_dir().join(format!("faro-{}.php", std::process::id()));
+    let root = std::env::temp_dir().join(format!("lynko-{}.php", std::process::id()));
     std::fs::write(&root, "<?php\n$x = 42;\n$x++;\n").unwrap();
     let mut child =
-        std::process::Command::new(std::env::var("FARO_PHP").unwrap_or_else(|_| "php".into()))
+        std::process::Command::new(std::env::var("LYNKO_PHP")
+            .or_else(|_| std::env::var("FARO_PHP"))
+            .unwrap_or_else(|_| "php".into()))
             .env("XDEBUG_MODE", "debug")
-            .env("XDEBUG_TRIGGER", "Faro")
+            .env("XDEBUG_TRIGGER", "Lynko")
             .args([
                 "-d",
                 "xdebug.start_with_request=trigger",

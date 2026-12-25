@@ -3,5 +3,5 @@
 version = 3
 
 [[package]]
-name = "faro"
+name = "lynko"
 version = "0.2.0"

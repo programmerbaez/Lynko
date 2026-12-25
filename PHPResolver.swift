@@ -27,7 +27,7 @@ enum PHPResolver {
         task.executableURL = URL(fileURLWithPath:"/usr/bin/perl")
         task.arguments = [resources.appendingPathComponent("resolve-php.pl").path,mode,site,preferred,folder]
         var env = ProcessInfo.processInfo.environment
-        env["FARO_INHERITED_PATH"] = inherited
+        env["LYNKO_INHERITED_PATH"] = inherited
         task.environment = env
         task.standardInput = FileHandle.nullDevice
         task.standardOutput = output

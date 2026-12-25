@@ -174,13 +174,13 @@ struct ExtraPanels: View {
     }
     var captures:some View {
         VStack(alignment:.leading,spacing:DS.Space.m) {
-            Text("Detén PHP y la cola para cambiar la captura. Usa faro_dump($valor) o dump() si el framework conserva el manejador de Symfony. Los datos se guardan localmente.")
+            Text("Detén PHP y la cola para cambiar la captura. Usa lynko_dump($valor) o dump() si el framework conserva el manejador de Symfony. Los datos se guardan localmente.")
             ForEach(model.sites) { s in
                 let file = URL(fileURLWithPath:s.log + ".dump")
                 flag(s,false)
                 output(tailText(file))
                 HStack {
-                    Button("Copiar ejemplo") { copyText("faro_dump(['estado' => 'OK']);") }
+                    Button("Copiar ejemplo") { copyText("lynko_dump(['estado' => 'OK']);") }
                     Button("Limpiar vista") { try? Data().write(to:file,options:.atomic); tools.refresh() }
                 }
             }
@@ -192,7 +192,7 @@ struct ExtraPanels: View {
             ForEach(model.sites) { s in
                 HStack {
                     flag(s,true)
-                    Button("Abrir con disparador") { NSWorkspace.shared.open(URL(string:s.url + "/?XDEBUG_TRIGGER=Faro")!) }
+                    Button("Abrir con disparador") { NSWorkspace.shared.open(URL(string:s.url + "/?XDEBUG_TRIGGER=Lynko")!) }
                         .disabled(!tools.listening || !model.running.contains(s.port) || !s.debugEnabled)
                 }
             }

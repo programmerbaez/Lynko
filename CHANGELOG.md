@@ -8,7 +8,10 @@
 - Copia de credenciales históricas detectadas al Keychain, sin borrar los archivos originales ni cambiar todavía el consumo de servicios.
 - Validación de integridad SQLite, checkpoint WAL y restauración controlada con copia previa.
 - Parser de correo restringido al directorio Mail, con rechazo de enlaces simbólicos, rutas externas y mensajes por encima del límite.
-- Se conserva Bundle Identifier y Application Support históricos (dev.baez.Faro y ~/Library/Application Support/Faro).
+- Build 20: nueva identidad dev.baez.Lynko y carpeta Application Support/Lynko. Traslado inicial de la carpeta histórica, enlace de compatibilidad recuperable, migración no destructiva de preferencias y copia de credenciales conocidas a Keychain con el nuevo servicio.
+- Compilar.command reconstruye Rust automáticamente, verifica arquitectura y exportaciones FFI. Se retira el archivo Intel obsoleto que no incluía job_snapshot y mail_state.
+- Identidad activa Lynko en Cargo, scripts, correo, dumps, depuración y nuevos clústeres SQL. Compatibilidad con identificadores históricos de correo, llamadas PHP, rutas y usuarios SQL existentes; la edición de hosts sigue requiriendo autorización.
+- Se corrige la llamada tools.local inexistente en el menú de cierre. La primera actualización desde otra identidad es manual; no se ha publicado una release.
 - Límites: migración histórica incompleta; respaldos no empaquetan aún todos los archivos externos; servicios siguen leyendo credenciales históricas; actualizador depende de HTTPS + SHA-256 de GitHub Releases + validación local de firma de código, sin manifiesto firmado independiente.
 
 # Lynko 1.1.0

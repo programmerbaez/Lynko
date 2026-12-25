@@ -2,7 +2,7 @@
 
 ## Inventario del repositorio
 
-La identidad histórica se mantiene deliberadamente: Bundle Identifier dev.baez.Faro y carpeta ~/Library/Application Support/Faro. El proyecto cambió de nombre, pero no se renombra el contenedor del usuario.
+Desde 1.2.0 build 20, la identidad activa es dev.baez.Lynko y ~/Library/Application Support/Lynko. Consulta [la guía de migración](IDENTITY-MIGRATION.md) para el traslado y los mecanismos de compatibilidad históricos.
 
 | Almacén | Ubicación / clave | Tipo y criticidad | Tratamiento |
 |---|---|---|---|
@@ -13,7 +13,7 @@ La identidad histórica se mantiene deliberadamente: Bundle Identifier dev.baez.
 | Runtimes | Runtimes/php y Runtimes/node | Reconstruible, costoso | Fuera de SQLite |
 | Catálogos | catalog/* | Caché reconstruible | Se conservan |
 | Motores | mysql, postgres, redis | Datos críticos | No se toca automáticamente |
-| Secretos | mysql/password, mysql/admin, redis/password, laravel.env, client.cnf | Secretos | Permanecen en ubicación histórica; nunca se registran |
+| Secretos | mysql/password, mysql/admin, redis/password, laravel.env, client.cnf | Secretos | Se trasladan con la carpeta de datos; nunca se registran |
 | Certificados | certs y archivos de confianza local | Sensibles | No se modifica automáticamente |
 | Actualizador | Updates, Actualizacion.log, temporales | Temporal/recuperable | No es fuente de datos de proyectos |
 | Preferencias | UserDefaults: php, autoSites, autoUpdates, checkedAt, glass, lastSite y otras | Configuración | Copia compatible a SQLite |
@@ -24,7 +24,7 @@ Los nombres de preferencias pueden variar y pueden existir claves adicionales. L
 
 ## SQLite
 
-- Archivo lynko.sqlite en Application Support histórico.
+- Archivo lynko.sqlite en Application Support/Lynko.
 - SQLite del sistema; sin paquete externo.
 - WAL, foreign_keys, synchronous FULL y busy timeout.
 - Directorio 0700 y archivo 0600.
@@ -39,7 +39,7 @@ Se agrega UUID al modelo Codable. Un catálogo antiguo recibe UUID al importarse
 
 ## Keychain y secretos
 
-LynkoKeychain usa Generic Password con servicio dev.baez.Faro y accesibilidad AfterFirstUnlock. La API permite almacenar, leer y eliminar por cuenta. En el primer inicio copia las credenciales heredadas detectadas (mysql/password, mysql/admin, postgres/password, redis/password y valores *_PASSWORD de laravel.env) al Keychain cuando no existe ya una entrada. Los servicios todavía leen los archivos históricos; la copia no los elimina ni los reemplaza. Se conserva el origen para evitar interrupciones. El diagnóstico informa de esos archivos sin leer ni mostrar su contenido. Los respaldos no incluyen secretos de Keychain.
+LynkoKeychain usa Generic Password con servicio dev.baez.Lynko (copia de las cuentas conocidas desde dev.baez.Faro, sin eliminar las originales) y accesibilidad AfterFirstUnlock. La API permite almacenar, leer y eliminar por cuenta. En el primer inicio copia las credenciales heredadas detectadas (mysql/password, mysql/admin, postgres/password, redis/password y valores *_PASSWORD de laravel.env) al Keychain cuando no existe ya una entrada. Los servicios todavía leen los archivos históricos; la copia no los elimina ni los reemplaza. Se conserva el origen para evitar interrupciones. El diagnóstico informa de esos archivos sin leer ni mostrar su contenido. Los respaldos no incluyen secretos de Keychain.
 
 ## Respaldos
 
@@ -58,6 +58,6 @@ El flujo existente verifica URL de GitHub Releases, tamaño, SHA-256, Bundle Ide
 ## Compatibilidad y estado
 
 - macOS 12.7.6+; Intel x86_64 y Apple Silicon según artefactos existentes.
-- Bundle Identifier y rutas históricas sin cambios.
-- Esquema SQLite 2; build 19, versión 1.2.0.
-- La compilación y pruebas deben ejecutarse en macOS. No se certifica hasta ejecutar bash Compilar.command, cargo test --locked, bash tests/mail.sh, bash tests/persistence.sh y ensayos de migración/restauración con copias aisladas. Estos runners no se han ejecutado en esta sesión.
+- Bundle Identifier nuevo; rutas históricas válidas mediante alias de compatibilidad.
+- Esquema SQLite 2; build 20, versión 1.2.0.
+- La compilación y pruebas deben ejecutarse en macOS. No se certifica hasta ejecutar bash Compilar.command, cargo test --locked, bash tests/mail.sh, bash tests/persistence.sh y ensayos de migración/restauración con copias aisladas. Las pruebas Bash/Perl y la simulación de compilación pasaron en Linux; la migración Swift, Keychain y compilación nativa deben verificarse en macOS.

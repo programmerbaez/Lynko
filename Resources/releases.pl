@@ -29,7 +29,7 @@ sub request {
     close $stream or answer('error','Sin conexión con GitHub. Inténtalo de nuevo.');
     if ($code eq '404' && $path ne '') {
         my $info=request('');
-        answer('empty','Sin versiones estables publicadas.') if ($info->{full_name}//'') =~ m{^programmerbaez/(?:Faro|Lynko)\z};
+        answer('empty','Sin versiones estables publicadas.') if ($info->{full_name}//'') =~ m{^programmerbaez/Lynko\z};
     }
     answer('error','Límite de consultas o acceso denegado por GitHub.') if $code eq '403' || $code eq '429';
     answer('error',"No se pudo consultar GitHub (HTTP $code).") unless $code eq '200';

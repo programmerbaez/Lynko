@@ -8,12 +8,12 @@ arch=$3
 [[ "$v" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 64
 [[ "$kind" == php || "$kind" == node ]] || exit 64
 [[ "$arch" == arm64 || "$arch" == x64 ]] || exit 64
-base="$HOME/Library/Application Support/Faro/Runtimes"
+base="$HOME/Library/Application Support/Lynko/Runtimes"
 dest="$base/$kind/$v"
 mkdir -p "$base/$kind"
 [[ ! -e "$dest" ]] || { echo "La carpeta ya existe. Revisa la instalación."; exit 1; }
-work=$(mktemp -d /private/tmp/faro.XXXXXXXX)
-stage=$(mktemp -d "$base/$kind/.faro.XXXXXXXX")
+work=$(mktemp -d /private/tmp/lynko.XXXXXXXX)
+stage=$(mktemp -d "$base/$kind/.lynko.XXXXXXXX")
 trap 'rm -rf "$work" "$stage"' EXIT
 cd "$work"
 fetch() {
