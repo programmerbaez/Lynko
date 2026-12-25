@@ -391,7 +391,9 @@ struct DoctorMonitorPanel: View {
             let evidence = item.evidence.hasPrefix("/") ? "[ruta local omitida]" : item.evidence
             return "[\(item.state.rawValue)] \(item.name): \(detail)\nEvidencia: \(evidence)\nCausa: \(item.cause)\nSolución: \(item.remedy)"
         }.joined(separator: "\n\n")
-        let report = "Lynko \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")\nmacOS \(ProcessInfo.processInfo.operatingSystemVersionString)\nArquitectura \(hostArchitecture())\nFecha \(Date())\n\n\(safe)\n"
+        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
+        let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? ""
+        let report = "Lynko \(version) (build \(build))\nmacOS \(ProcessInfo.processInfo.operatingSystemVersionString)\nArquitectura \(hostArchitecture())\nFecha \(Date())\n\n\(safe)\n"
         do { try report.write(to: url, atomically: true, encoding: .utf8); tools.status = "Informe guardado localmente." }
         catch { tools.status = "No se pudo guardar el informe: " + error.localizedDescription }
     }
