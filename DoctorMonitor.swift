@@ -1,6 +1,7 @@
 import SwiftUI
 import AppKit
 import Darwin
+import UniformTypeIdentifiers
 
 private func hostArchitecture() -> String {
     var system = utsname()
@@ -217,32 +218,68 @@ struct DoctorMonitorPanel: View {
         return toolLogs + projectLogs
     }
     var body: some View {
+        rootPanel
+            .onAppear(perform: handleAppear)
+            .onDisappear(perform: handleDisappear)
+            .onChange(of: section, perform: handleSectionChange)
+            .onChange(of: logSource) { _ in loadLog() }
+            .onChange(of: logQuery) { _ in loadLog() }
+            .onChange(of: logLevel) { _ in loadLog() }
+    }
+
+    private var rootPanel: some View {
         VStack(alignment: .leading, spacing: DS.Space.m) {
-            Picker("Herramienta", selection: $section) {
-                Text("Doctor").tag("Doctor"); Text("Monitor").tag("Monitor"); Text("Registros").tag("Registros")
-            }.pickerStyle(.segmented)
-            if section == "Doctor" { doctorView }
-            else if section == "Monitor" { monitorView }
-            else { logsView }
+            sectionPicker
+            activeSection
         }
-        .onAppear { runDoctor(); refreshMetrics(); loadLog() }
-        .onDisappear { timer?.invalidate(); timer = nil }
-        .onChange(of: section) { value in
-            timer?.invalidate()
-            if value == "Monitor" { refreshMetrics() }
-            if value == "Registros" { loadLog() }
-            if value == "Monitor" || value == "Registros" {
-                timer = Timer.scheduledTimer(withTimeInterval: NSApp.isActive ? 5 : 30, repeats: true) { _ in
-                    DispatchQueue.main.async {
-                        if section == "Monitor" { refreshMetrics() }
-                        else if section == "Registros" && follow { loadLog() }
-                    }
+    }
+
+    private var sectionPicker: some View {
+        Picker("Herramienta", selection: $section) {
+            Text("Doctor").tag("Doctor")
+            Text("Monitor").tag("Monitor")
+            Text("Registros").tag("Registros")
+        }
+        .pickerStyle(.segmented)
+    }
+
+    @ViewBuilder
+    private var activeSection: some View {
+        if section == "Doctor" {
+            doctorView
+        } else if section == "Monitor" {
+            monitorView
+        } else {
+            logsView
+        }
+    }
+
+    private func handleAppear() {
+        runDoctor()
+        refreshMetrics()
+        loadLog()
+    }
+
+    private func handleDisappear() {
+        timer?.invalidate()
+        timer = nil
+    }
+
+    private func handleSectionChange(_ value: String) {
+        timer?.invalidate()
+        if value == "Monitor" { refreshMetrics() }
+        if value == "Registros" { loadLog() }
+        guard value == "Monitor" || value == "Registros" else { return }
+        let interval: TimeInterval = NSApp.isActive ? 5 : 30
+        timer = Timer.scheduledTimer(withTimeInterval: interval, repeats: true) { _ in
+            DispatchQueue.main.async {
+                if section == "Monitor" {
+                    refreshMetrics()
+                } else if section == "Registros" && follow {
+                    loadLog()
                 }
             }
         }
-        .onChange(of: logSource) { _ in loadLog() }
-        .onChange(of: logQuery) { _ in loadLog() }
-        .onChange(of: logLevel) { _ in loadLog() }
     }
     private var doctorView: some View {
         VStack(alignment: .leading, spacing: DS.Space.m) {
@@ -384,7 +421,7 @@ struct DoctorMonitorPanel: View {
     }
     private func exportReport() {
         let panel = NSSavePanel(); panel.nameFieldStringValue = "Lynko-Diagnostico-\(Int(Date().timeIntervalSince1970)).txt"
-        panel.allowedFileTypes = ["txt"]
+        panel.allowedContentTypes = [.plainText]
         guard panel.runModal() == .OK, let url = panel.url else { return }
         let safe = allFindings.map { item -> String in
             let detail = item.id.hasPrefix("path-") ? "Ruta local configurada (omitida por privacidad)." : item.detail
@@ -404,7 +441,7 @@ struct DoctorMonitorPanel: View {
         return regex.stringByReplacingMatches(in: input, range: range, withTemplate: "$1$2[REDACTED]")
     }
     private func exportLog() {
-        let panel = NSSavePanel(); panel.nameFieldStringValue = "Lynko-Registros.txt"; panel.allowedFileTypes = ["txt"]
+        let panel = NSSavePanel(); panel.nameFieldStringValue = "Lynko-Registros.txt"; panel.allowedContentTypes = [.plainText]
         guard panel.runModal() == .OK, let url = panel.url else { return }
         do { try redacted(logText).write(to: url, atomically: true, encoding: .utf8); tools.status = "Registros exportados con redacción de valores sensibles." }
         catch { tools.status = error.localizedDescription }
