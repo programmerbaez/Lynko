@@ -122,7 +122,7 @@ enum ServiceInspector {
             return String(decoding: data, as: UTF8.self).components(separatedBy: .newlines).first ?? ""
         } catch { return "no disponible" }
     }
-    static func inspect(_ kind: ManagedServiceKind, tools: Tools) -> ServiceInspection {
+    static func inspect(_ kind: ManagedServiceKind, tools: Tools, smtpHealthy: Bool) -> ServiceInspection {
         let key = kind.processKeys.first ?? ""
         let path = find(kind.executableNames) ?? ""
         let versionArgs: [String] = kind == .mysql ? ["--version"] :
@@ -131,7 +131,7 @@ enum ServiceInspector {
         let version = path.isEmpty ? "No detectado" : run(path, versionArgs)
         let arch = path.isEmpty ? "—" : run("/usr/bin/file", ["-b", path])
         let process = key.isEmpty ? nil : tools.tasks[key]
-        let state = key.isEmpty ? (kind == .smtp ? (tools.health("smtp") ? "healthy" : "degraded") : "gestionado por proyecto") : tools.state(key)
+        let state = key.isEmpty ? (kind == .smtp ? (smtpHealthy ? "healthy" : "degraded") : "gestionado por proyecto") : tools.state(key)
         return ServiceInspection(kind: kind, version: version, executable: path,
             architecture: arch, installation: path.hasPrefix("/opt/local/") ? "MacPorts" : (path.isEmpty ? "No detectada" : "Manual / sistema"),
             dataPath: kind.dataPath, processState: state,
@@ -213,14 +213,13 @@ struct ServiceHub: View {
             backupPanel
         }.panel()
         .onAppear { selectedProject = model.sites.first?.id ?? ""; refresh(); reloadBackups() }
-        .onChange(of: tools.tick) { _ in refresh() }
         .onChange(of: model.sites.map { $0.id }) { _ in if !model.sites.contains(where: { $0.id == selectedProject }) { selectedProject = model.sites.first?.id ?? "" } }
     }
 
     private func refresh() {
         tools.refresh()
         DispatchQueue.global(qos: .utility).async {
-            let found = kinds.map { ServiceInspector.inspect($0, tools: tools) }
+            let found = kinds.map { ServiceInspector.inspect($0, tools: tools, smtpHealthy: model.smtp.isEmpty) }
             DispatchQueue.main.async { inspections = found }
         }
     }
@@ -243,9 +242,9 @@ struct ServiceHub: View {
             if let error = item.lastError { Text("Último error: " + error).font(DS.TypeStyle.meta).foregroundColor(.orange) }
             HStack {
                 if let key = item.kind.processKeys.first {
-                    Button("Iniciar") { start(item.kind, key) }.disabled(tools.active(key) || item.executable.isEmpty)
-                    Button("Detener") { tools.stop(key) }.disabled(!tools.active(key))
-                    Button("Reiniciar") { tools.restart(key) }.disabled(!tools.active(key))
+                    Button("Iniciar") { start(item.kind, key); refresh() }.disabled(tools.active(key) || item.executable.isEmpty)
+                    Button("Detener") { tools.stop(key); refresh() }.disabled(!tools.active(key))
+                    Button("Reiniciar") { tools.restart(key); refresh() }.disabled(!tools.active(key))
                     Button("Registros") { tools.selectedLog = key }.disabled(!fm.fileExists(atPath: tools.log(key).path))
                 } else if item.kind == .smtp {
                     Button("Registros") { tools.selectedLog = "smtp" }
