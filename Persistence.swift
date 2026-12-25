@@ -175,7 +175,7 @@ final class PersistenceStore {
                 try execute("""
                 INSERT INTO projects(id,root,name,port,php,created_at,updated_at)
                 VALUES(\(quote(id)),\(quote(root)),\(quote(site.name)),\(site.port),\(quote(site.php)),\(now),\(now))
-                ON CONFLICT(root) DO UPDATE SET name=excluded.name,port=excluded.port,php=excluded.php,updated_at=excluded.updated_at;
+                ON CONFLICT(id) DO UPDATE SET root=excluded.root,name=excluded.name,port=excluded.port,php=excluded.php,updated_at=excluded.updated_at;
                 """)
                 result.append(Site(root: root, port: site.port, php: site.php, projectID: id))
             }
