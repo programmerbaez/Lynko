@@ -86,3 +86,19 @@ Se amplía el resolvedor por proyecto para que el modo Automático no elija cieg
 - Se añadieron pruebas sintéticas para el escenario PHP 8.2.3 / 8.3.12 / 8.4.0 / 8.6.1, restricciones del proyecto y dependencias bloqueadas, ausencia de una versión compatible, selección manual y comportamiento anterior sin restricciones. CI ejecuta estas pruebas en los runners de scripts y macOS.
 
 Limitación deliberada: Composer permite expresiones de restricciones más amplias que las necesarias en los proyectos habituales. El resolvedor cubre los operadores y formatos comunes de restricciones PHP; una expresión no reconocida falla de forma conservadora y puede requerir selección manual. La selección de la versión más baja compatible es una heurística de compatibilidad, no una garantía de ausencia de avisos `Deprecated` ni una sustitución de las pruebas funcionales del proyecto.
+
+## Corrección adicional: Doctor/Monitor y lectura selectiva de registros
+
+Se corrigió la ruta de Registros de Doctor y Monitor para evitar que al abrir el panel se inspeccionen en lote los archivos de todos los proyectos y servicios.
+
+- La vista inicia sin origen seleccionado; entrar a Doctor y Monitor o cambiar a Registros no lee archivos automáticamente.
+- El usuario selecciona un proyecto Laravel o un servicio individual. Solo se abre el archivo asociado a ese origen; se elimina la agregación de todos los registros.
+- Cada consulta lee como máximo los últimos 256 KiB del archivo seleccionado y se ejecuta en una cola de utilidad, fuera del hilo principal.
+- Al cambiar de origen, filtro, sección o cerrar la vista, se cancela el trabajo anterior y se invalida su resultado para impedir que una lectura antigua reemplace la selección actual.
+- La actualización automática solo se ejecuta si hay un origen seleccionado y está activa la opción Seguir.
+- La cabecera muestra el origen y tamaño del archivo. Se conservan los filtros por nivel/texto, copiar y exportar con redacción de valores sensibles.
+- Se compactó Integraciones: acciones globales agrupadas, una fila por proyecto y menú para abrir IDE/Terminal, con accesos directos a rutas y limpieza de configuración.
+
+Se añadió el test tests/doctor-monitor-logs.sh y se conectó al workflow de CI para comprobar estructuralmente que la carga sea bajo demanda, selectiva, acotada y cancelable, y que Integraciones conserve el diseño compacto.
+
+Limitación de validación: esta prueba es estática; no mide CPU/RAM ni simula la interacción con seis proyectos y archivos grandes. Se requiere compilar y perfilar la vista en macOS Monterey Intel para certificar que no hay beachball y que el cambio de proyecto cancela oportunamente la lectura anterior.
