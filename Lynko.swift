@@ -290,7 +290,8 @@ struct Dashboard: View {
             ScrollView {
                 LazyVStack(alignment:.leading,spacing:18) {
                     if page == 0 { overview }
-                    else if page == 2 || page == 6 { RuntimeWorkbench(kind: page == 2 ? .php : .node, model: model); content }
+                    else if page == 2 || page == 6 { RuntimeWorkbench(kind: page == 2 ? .php : .node, model: model)
+                    content }
                     else if page == 2 || page == 6 || page == 3 || page == 5 { content }
                     else { VStack(alignment:.leading,spacing:14) { content }.panel() }
                 }.frame(maxWidth:860).padding(DS.Space.xl).frame(maxWidth:.infinity)

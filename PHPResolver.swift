@@ -99,7 +99,7 @@ extension Model {
         if !queue { startupFailures.removeValue(forKey:site.id) }
         error = ""
         starting.insert(port)
-        PHPResolver.resolve(site.php,site.root) { [weak self] result in
+        PHPResolver.resolve(ProjectRuntimeProfile.load(site.root).phpPath ?? site.php,site.root) { [weak self] result in
             guard let owner = self, owner.launchIDs[port] == request else { return }
             guard let current = owner.sites.first(where:{ $0.id == site.id }),
                   current.port == site.port, current.php == site.php else {

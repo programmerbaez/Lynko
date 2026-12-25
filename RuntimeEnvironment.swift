@@ -128,7 +128,7 @@ struct RuntimeWorkbench: View {
         let p=ProjectRuntimeProfile.load(s.root)
         selection=kind == .php ? (p.phpPath ?? ""):(p.nodePath ?? "")
         var lines=[String]()
-        if let manifest=try? LynkoManifest.load(projectRoot:URL(fileURLWithPath:s.root)), let manifest {
+        if let manifest=try? LynkoManifest.load(projectRoot:URL(fileURLWithPath:s.root)) {
             lines.append("lynko.json · schema 1 · PHP: " + (manifest.runtime?.php ?? "sin requisito") + " · Node: " + (manifest.runtime?.node ?? "sin requisito"))
         } else if fm.fileExists(atPath:s.root+"/lynko.json") { lines.append("lynko.json inválido o incompatible; revisa el archivo.") }
         if kind == .node {
