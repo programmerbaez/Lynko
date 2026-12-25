@@ -1,6 +1,7 @@
 import SwiftUI
 import AppKit
 import Darwin
+import UniformTypeIdentifiers
 
 // P05 builds on Tools.shared. It deliberately does not own Process instances:
 // Tools remains the sole process supervisor for long-running services.
@@ -402,7 +403,7 @@ struct ServiceHub: View {
         let panel = NSOpenPanel()
         panel.canChooseDirectories = false
         panel.canChooseFiles = true
-        panel.allowedFileTypes = ["sql", "dump"]
+        panel.allowedContentTypes = [UTType(filenameExtension: "sql") ?? .data, UTType(filenameExtension: "dump") ?? .data]
         guard panel.runModal() == .OK, let url = panel.url else { return }
         if let error = DatabaseBackupCatalog.validate(url) { notice = error; return }
         notice = "Archivo legible y con estructura SQL básica. Esto no garantiza que el motor pueda restaurarlo; no se ejecutó ninguna importación."
