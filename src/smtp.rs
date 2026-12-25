@@ -3,19 +3,20 @@ use std::{
     io::{self, BufRead, BufReader, Read, Write},
     net::{TcpListener, TcpStream},
     path::{Path, PathBuf},
-    sync::atomic::{AtomicBool, AtomicUsize, Ordering},
-    thread,
+    sync::{atomic::{AtomicBool, AtomicUsize, Ordering}, Mutex},
+    thread::{self, JoinHandle},
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
 static ACTIVE: AtomicUsize = AtomicUsize::new(0);
 static STOP: AtomicBool = AtomicBool::new(false);
 static ID: AtomicUsize = AtomicUsize::new(0);
+static SERVER: Mutex<Option<JoinHandle<()>>> = Mutex::new(None);
 pub fn start(dir: PathBuf, port: u16) -> io::Result<()> {
     fs::create_dir_all(&dir)?;
     let listener = TcpListener::bind(("127.0.0.1", port))?;
     listener.set_nonblocking(true)?;
     STOP.store(false, Ordering::SeqCst);
-    thread::spawn(move || {
+    let handle = thread::spawn(move || {
         while !STOP.load(Ordering::SeqCst) {
             match listener.accept() {
                 Ok((socket, _)) => {
@@ -36,10 +37,21 @@ pub fn start(dir: PathBuf, port: u16) -> io::Result<()> {
             }
         }
     });
+    *SERVER.lock().map_err(|_| io::Error::new(io::ErrorKind::Other,"SMTP manager lock poisoned"))? = Some(handle);
     Ok(())
 }
 pub fn stop() {
     STOP.store(true, Ordering::SeqCst);
+    if let Ok(mut server) = SERVER.lock() {
+        if let Some(handle) = server.take() { let _ = handle.join(); }
+    }
+}
+pub fn healthy(port:u16) -> bool {
+    let address = std::net::SocketAddr::from(([127,0,0,1],port));
+    let Ok(mut stream) = TcpStream::connect_timeout(&address,Duration::from_millis(300)) else { return false; };
+    if stream.set_read_timeout(Some(Duration::from_millis(300))).is_err() { return false; }
+    let mut greeting=[0u8;64];
+    matches!(stream.read(&mut greeting),Ok(n) if n>=3 && &greeting[..3]==b"220")
 }
 fn save(folder: &Path, data: &[u8], tag: &str) -> io::Result<()> {
     let name = format!(

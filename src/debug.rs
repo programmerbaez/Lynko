@@ -3,6 +3,7 @@ use std::{
     io::{self, BufRead, BufReader, Read, Write},
     net::{TcpListener, TcpStream},
     sync::{
+        atomic::{AtomicBool,Ordering},
         mpsc::{self, Receiver, Sender},
         Mutex,
     },
@@ -10,6 +11,7 @@ use std::{
     time::Duration,
 };
 static CHANNEL: Mutex<Option<Sender<String>>> = Mutex::new(None);
+static STOP: AtomicBool = AtomicBool::new(false);
 static VIEW: Mutex<String> = Mutex::new(String::new());
 fn show(s: &str) {
     let mut v = VIEW.lock().unwrap();
@@ -76,22 +78,34 @@ pub unsafe extern "C" fn debug_action(p: *const c_char) -> *mut c_char {
         VIEW.lock().unwrap().clear();
         return super::reply(Ok(()));
     }
+    if a == "stop" {
+        STOP.store(true,Ordering::SeqCst);
+        if let Some(tx)=CHANNEL.lock().unwrap().as_ref() { let _=tx.send("detach".into()); }
+        return super::reply(Ok(()));
+    }
     if a == "listen" {
         let listener = match TcpListener::bind("127.0.0.1:9003") {
             Ok(l) => l,
             Err(e) => return super::reply(Err(e.to_string())),
         };
+        if let Err(e)=listener.set_nonblocking(true) { return super::reply(Err(e.to_string())); }
+        STOP.store(false,Ordering::SeqCst);
         thread::spawn(move || {
             show("Esperando conexión en 127.0.0.1:9003");
-            for socket in listener.incoming().flatten() {
-                let (tx, rx) = mpsc::channel();
-                *CHANNEL.lock().unwrap() = Some(tx);
-                if let Err(e) = session(socket, rx) {
-                    show(&e.to_string())
+            while !STOP.load(Ordering::SeqCst) {
+                match listener.accept() {
+                    Ok((socket,_)) => {
+                        let (tx,rx)=mpsc::channel();
+                        *CHANNEL.lock().unwrap()=Some(tx);
+                        if let Err(e)=session(socket,rx) { show(&e.to_string()); }
+                        *CHANNEL.lock().unwrap()=None;
+                        show("Sesión terminada. Esperando conexión.");
+                    }
+                    Err(error) if error.kind()==io::ErrorKind::WouldBlock => thread::sleep(Duration::from_millis(75)),
+                    Err(error) => { show(&error.to_string()); break; }
                 }
-                *CHANNEL.lock().unwrap() = None;
-                show("Sesión terminada. Esperando conexión.");
             }
+            show("Escucha DBGp detenida.");
         });
         return super::reply(Ok(()));
     }

@@ -6,7 +6,7 @@ use std::{
     fs::OpenOptions,
     net::TcpListener,
     path::Path,
-    process::{Command, Stdio},
+    process::Command,
 };
 unsafe fn arg(p: *const c_char) -> String {
     CStr::from_ptr(p).to_string_lossy().into_owned()
@@ -27,6 +27,10 @@ pub unsafe extern "C" fn mail_start(dir: *const c_char, port: u16) -> *mut c_cha
 #[no_mangle]
 pub extern "C" fn mail_stop() {
     smtp::stop();
+}
+#[no_mangle]
+pub extern "C" fn mail_state(port:u16) -> bool {
+    smtp::healthy(port)
 }
 fn launch(
     root: &str,
@@ -122,13 +126,14 @@ pub unsafe extern "C" fn run_job(
 #[no_mangle]
 pub extern "C" fn job_state(port: u16, stop: bool) -> bool {
     if stop {
-        return process::stop(port).unwrap_or_else(|_| process::state(port));
+        return process::stop(port).unwrap_or_else(|_| process::is_alive(port));
     }
     process::state(port)
 }
 #[no_mangle]
-pub extern "C" fn shutdown_jobs() {
-    let _ = process::shutdown();
+pub extern "C" fn shutdown_jobs() -> *mut c_char {
+    let errors = process::shutdown();
+    CString::new(errors.join("\n")).unwrap_or_default().into_raw()
 }
 #[no_mangle]
 pub extern "C" fn job_snapshot() -> *mut c_char {
@@ -150,6 +155,23 @@ fn worker_lifecycle() {
     assert!(job_state(30001, false));
     assert!(launch(path, "/bin/sh", log.to_str().unwrap(), 30001, 1, "").is_err());
     assert!(!job_state(30001, true));
+    std::fs::remove_dir_all(root).unwrap();
+}
+
+
+#[test]
+fn rejects_an_external_listener_on_the_project_port() {
+    let root = std::env::temp_dir().join(format!("lynko-port-fixture-{}",std::process::id()));
+    std::fs::create_dir_all(root.join("public")).unwrap();
+    std::fs::create_dir_all(root.join("vendor")).unwrap();
+    for file in ["artisan","public/index.php","vendor/autoload.php"] {
+        std::fs::write(root.join(file),"<?php").unwrap();
+    }
+    let listener=TcpListener::bind(("127.0.0.1",0)).unwrap();
+    let port=listener.local_addr().unwrap().port();
+    let log=root.join("port.log");
+    assert!(launch(root.to_str().unwrap(),"/bin/sh",log.to_str().unwrap(),port,0,"").is_err());
+    drop(listener);
     std::fs::remove_dir_all(root).unwrap();
 }
 
