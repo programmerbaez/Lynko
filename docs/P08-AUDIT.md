@@ -80,6 +80,7 @@ Se amplía el resolvedor por proyecto para que el modo Automático no elija cieg
 - Si hay restricciones, selecciona la versión instalada más baja que satisface todos los requisitos; esto evita preferir innecesariamente un PHP más nuevo cuando existe una versión anterior compatible con el proyecto y sus dependencias.
 - Si no hay metadatos/requisitos PHP aplicables, conserva el orden de resolución anterior.
 - La selección manual por proyecto sigue siendo autoritativa y no se reemplaza silenciosamente.
+- El resolvedor devuelve también la versión real ejecutada; Sitios → General e Información muestran «Automático · PHP X.Y.Z» cuando el proyecto está activo. La versión efectiva se mantiene en memoria por puerto y se limpia al detener el proceso.
 - Si ninguna versión satisface Composer, Lynko no inicia el proyecto con una versión incompatible y presenta un diagnóstico con las restricciones y versiones detectadas.
 - No ejecuta Composer, no instala paquetes y no modifica `composer.json`, `composer.lock` ni `vendor/`. Los archivos JSON inválidos producen un diagnóstico explícito.
 - Se añadieron pruebas sintéticas para el escenario PHP 8.2.3 / 8.3.12 / 8.4.0 / 8.6.1, restricciones del proyecto y dependencias bloqueadas, ausencia de una versión compatible, selección manual y comportamiento anterior sin restricciones. CI ejecuta estas pruebas en los runners de scripts y macOS.
