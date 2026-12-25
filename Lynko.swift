@@ -481,7 +481,7 @@ struct Dashboard: View {
                 Image(systemName:"arrow.up.right.square")
             }.buttonStyle(LynkoButton(.icon)).help("Abrir " + site.url).disabled(!live)
             Button { model.relocate(site) } label: {
-                Image(systemName:"folder.badge.gearshape")
+                Image(systemName:"folder")
             }.buttonStyle(LynkoButton(.icon)).help("Cambiar ubicación de " + site.name)
             Button { model.toggle(site,false) } label: {
                 Image(systemName:managed ? "stop.fill" : "play.fill")
