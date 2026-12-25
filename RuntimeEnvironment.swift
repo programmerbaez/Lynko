@@ -163,7 +163,7 @@ struct RuntimeWorkbench: View {
     private func composerAction(_ arguments:[String]) {
         guard let s=site, !composerPath.isEmpty else { notice="Selecciona un proyecto y un Composer detectado."; return }
         let profile=ProjectRuntimeProfile.load(s.root)
-        let php=profile.phpPath ?? (s.php.hasPrefix("/") ? s.php : (RuntimeProbe.scan(.php).first?.path ?? ""))
+        let php=profile.phpPath ?? (s.php.hasPrefix("/") ? s.php : (records.first(where:{$0.health == .healthy})?.path ?? ""))
         guard fm.isExecutableFile(atPath:php) else { notice="El PHP configurado para este proyecto no es ejecutable."; return }
         Tools.shared.start("composer",php,[composerPath]+arguments,s.root)
         notice="Composer inició la operación. Consulta Registros para ver la salida."
