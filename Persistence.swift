@@ -19,6 +19,13 @@ private let sqliteOK: Int32 = 0
 private let sqliteRow: Int32 = 100
 private let sqliteDone: Int32 = 101
 
+private func sqliteText(_ pointer: UnsafePointer<UInt8>) -> String {
+    var bytes = [UInt8]()
+    var cursor = pointer
+    while cursor.pointee != 0 { bytes.append(cursor.pointee); cursor = cursor.advanced(by: 1) }
+    return String(decoding: bytes, as: UTF8.self)
+}
+
 enum PersistenceError: Error, LocalizedError {
     case sqlite(String)
     case incompatible(Int)
@@ -88,7 +95,7 @@ final class PersistenceStore {
             throw PersistenceError.sqlite(String(cString: sqlite_error(db)))
         }
         guard let value = sqlite_column_text(statement, 0) else { return nil }
-        return String(decodingCString: value, as: UTF8.self)
+        return sqliteText(value)
     }
 
     private func migrate() throws {
@@ -210,7 +217,7 @@ final class PersistenceStore {
             try openIfNeeded()
             let id = UUID().uuidString.lowercased()
             let date = quote(ISO8601DateFormatter().string(from: Date()))
-            try execute("INSERT INTO operations(id,occurred_at,level,component,operation,project_id,message,exit_code,diagnostics) VALUES(\(quote(id)),\(date),\(quote(level)),\(quote(component)),\(quote(operation)),\(projectID.map(quote) ?? "NULL"),\(quote(message)),\(exitCode.map(String.init) ?? "NULL"),\(quote(diagnostics)));")
+            try execute("INSERT INTO operations(id,occurred_at,level,component,operation,project_id,message,exit_code,diagnostics) VALUES(\(quote(id)),\(date),\(quote(level)),\(quote(component)),\(quote(operation)),\(projectID.map(quote) ?? "NULL"),\(quote(message)),\(exitCode.map { String($0) } ?? "NULL"),\(quote(diagnostics)));")
             try execute("DELETE FROM operations WHERE rowid NOT IN (SELECT rowid FROM operations ORDER BY occurred_at DESC LIMIT 10000);")
         } catch { NSLog("Lynko persistence log failure: %@", error.localizedDescription) }
     }
