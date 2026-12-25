@@ -56,3 +56,17 @@ Se conserva `VERSION=1.6.0` y el build existente durante la auditoría. La versi
 7. Revisión manual de accesibilidad y documentación de limitaciones.
 
 La evaluación ponderada final y la decisión de asignar 2.0.0 quedan pendientes hasta disponer de esta evidencia.
+
+## Corrección adicional: supervisor de proyectos Laravel
+
+Durante el diagnóstico de SGI Billar se identificó un defecto reproducible en el diseño del supervisor: el estado de un proceso PHP se exponía como detenido cuando el health check HTTP fallaba. En Swift, esa ausencia del conjunto de procesos activos detenía el túnel del proyecto. Además, el arranque exigía una respuesta HTTP saludable dentro del timeout y podía terminar PHP aunque el servidor ya estuviera escuchando.
+
+Cambios aplicados en P08:
+- La disponibilidad del proceso se separa de la salud HTTP: un proceso vivo en estado `degraded` sigue contando como activo.
+- El arranque confirma que PHP abrió el puerto mediante TCP; un error HTTP ya no provoca el cierre automático del proceso.
+- El health check utiliza la ruta estándar `/up` de Laravel en lugar de ejecutar la portada `/`.
+- El túnel permanece activo mientras el proceso siga vivo, aunque la aplicación esté degradada; el error se conserva para diagnóstico.
+- Se añadió una prueba de regresión para asegurar que un proceso degradado no se reporte como detenido y una prueba de que el health check consulta `/up`.
+- Se añadió una acción para cambiar la ubicación registrada de un proyecto. Valida la raíz Laravel, conserva el ID, puerto, PHP y preferencias por proyecto, y exige detener el servidor antes de reubicarlo.
+
+La hipótesis del usuario sobre el ejecutor de pruebas no queda confirmada por los registros disponibles. El defecto localizado está en el supervisor/health check, no en PHPUnit: una respuesta HTTP fallida podía hacer que Lynko retirara el sitio de los procesos activos y cerrara su túnel. La corrección evita esa consecuencia. La validación CI y la prueba manual con SGI Billar siguen pendientes.
