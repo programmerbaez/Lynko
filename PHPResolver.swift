@@ -6,6 +6,7 @@ let processLifecycleQueue = DispatchQueue(label:"dev.baez.lynko.process-lifecycl
 struct PHPResolution:Decodable {
     let path:String
     let message:String
+    let version:String?
 }
 
 enum PHPResolver {
@@ -111,6 +112,8 @@ extension Model {
             guard !result.path.isEmpty else {
                 owner.launchIDs.removeValue(forKey:port)
                 owner.starting.remove(port)
+                owner.phpVersions.removeValue(forKey:port)
+                owner.phpPaths.removeValue(forKey:port)
                 owner.error = current.name + " · " + result.message
                 if !queue { owner.startupFailures[current.id] = result.message }
                 return
@@ -128,6 +131,7 @@ extension Model {
                     owner.starting.remove(port)
                     if failure.isEmpty {
                         owner.phpPaths[port] = result.path
+                        if let version = result.version { owner.phpVersions[port] = version }
                     } else {
                         owner.error = current.name + " · " + failure
                         if !queue { owner.startupFailures[current.id] = failure }
