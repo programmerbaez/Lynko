@@ -24,6 +24,14 @@ sub make_php {
     close $f;
     chmod 0755,$name;
 }
+sub make_slow_php {
+    my ($name)=@_;
+    make_path(dirname($name));
+    open my $f,'>',$name or die $!;
+    print $f "#!/bin/sh\\nsleep 4\\nexit 0\\n";
+    close $f;
+    chmod 0755,$name;
+}
 sub resolve {
     my ($site,$global,$path,$mode)=@_;
     open my $f,'-|',$^X,'Resources/resolve-php.pl',$mode//'resolve',$site,$global,$path//$root or die $!;
@@ -34,6 +42,15 @@ is(resolve('php','php')->{path},$herd,'Herd versionado y ruta con espacios');
 is(resolve('php','php',$unicode_root)->{path},$herd,'ruta Unicode');
 make_php($managed,0);
 is(resolve('php','php')->{path},$managed,'PHP privado de Lynko');
+make_php($managed,1);
+make_slow_php($herd);
+my $fallback="$home/fallback/php";
+make_php($fallback,0);
+$ENV{LYNKO_INHERITED_PATH}="$home/fallback";
+is(resolve('php','php')->{path},$fallback,'omite un PHP bloqueado y encuentra una alternativa válida');
+$ENV{LYNKO_INHERITED_PATH}='';
+make_php($managed,0);
+make_php($herd,0);
 make_php($manual,0);
 is(resolve('php',$manual)->{path},$manual,'el sitio anterior hereda la preferencia global');
 is(resolve($herd,$manual)->{path},$herd,'se conserva PHP fijado por sitio');
