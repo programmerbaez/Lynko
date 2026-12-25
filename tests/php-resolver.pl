@@ -9,6 +9,8 @@ use Time::HiRes qw(time);
 my $home=tempdir(CLEANUP=>1);
 $ENV{HOME}=$home;
 $ENV{LYNKO_INHERITED_PATH}='';
+# Evita que un PHP preinstalado en el runner contamine los fixtures aislados.
+$ENV{LYNKO_TEST_DISABLE_SYSTEM_PHP}=1;
 my $root="$home/Proyectos de Software/SGI Billar";
 make_path($root);
 my $unicode_root="$home/Proyectos ñ/Aplicación 漢字";
