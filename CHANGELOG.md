@@ -8,7 +8,7 @@
 - Monitor con CPU, memoria y tiempo transcurrido por PID supervisado; se deduplican PID compartidos entre supervisores y se omiten procesos que ya no existen.
 - Visor unificado de registros con límite de lectura de 256 KiB por archivo, búsqueda, filtros por origen y nivel, seguimiento pausado/reanudado y exportación local con redacción de valores sensibles.
 - Informe de diagnóstico local bajo demanda, sin envío remoto y con rutas de proyectos omitidas por privacidad.
-- Las comprobaciones no ejecutan migraciones, instalaciones ni comandos destructivos. La única reparación incluida recrea la carpeta temporal propia de Lynko tras confirmación y registra la operación.
+- Las comprobaciones son de solo lectura: no ejecutan migraciones, instalaciones ni comandos destructivos. Las reparaciones automáticas quedan para la siguiente iteración.
 - Build 23, versión 1.5.0, compatible con objetivo macOS 12.7.6 Intel y Apple Silicon.
 - Alcance aún pendiente: diagnóstico autenticado de motores/HTTP, estado real de migraciones y scheduler/colas, detección y gestión profunda de Xdebug/DBGp, reparación adicional, filtros y paginación avanzada, mejoras específicas del visor de correo y Dumps, y auditoría integral de accesibilidad.
 
