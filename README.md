@@ -1,6 +1,6 @@
 <img src="Resources/LynkoMark.png" width="100" alt="Lynko">
 
-# Lynko 1.6.0 para macOS
+# Lynko 2.0.0 para macOS
 
 **Local development, simplified.**\n\n## Lynko Doctor y Monitor (1.5.0)\n\nLa sección Doctor y Monitor reúne comprobaciones de solo lectura para el sistema y cada proyecto Laravel, métricas por PID supervisado y consulta de registros recientes. Las comprobaciones se ejecutan localmente y bajo demanda; los informes se guardan solo cuando eliges una ubicación. No se ejecutan migraciones, instalaciones ni reparaciones automáticas. El visor limita la lectura a los últimos 256 KiB de cada archivo. Los procesos que desaparecen durante la medición se muestran como no disponibles.\n
 
@@ -152,9 +152,9 @@ En Correo elige un sitio registrado para filtrar la bandeja. Lynko captura los m
 - Activa Notificaciones y concede permiso a Lynko. Al recibir correo con la app abierta, incluso en segundo plano, el aviso muestra el proyecto y la cantidad sin revelar el contenido. Pulsa el aviso para abrir el mensaje más reciente del grupo. La primera lectura y la reindexación del historial no generan avisos.
 
 
-## Lynko 1.6.0 — CLI, compilación y CI
+## Lynko 2.0.0 — Consolidación, procesos y herramientas
 
-La versión 1.6.0 incorpora un CLI inicial de solo lectura. Ejecuta `lynko help`, `lynko doctor`, `lynko status`, `lynko sites list`, `lynko services list` o `lynko php list`. La CLI se incluye en `Lynko.app/Contents/Resources/cli/lynko`. Los comandos start/stop y la consulta de logs por proyecto siguen reservados a la interfaz hasta compartir de forma segura la capa de control y el índice de registros.
+La versión 2.0.0 consolida el supervisor de procesos, la selección automática de PHP compatible con Composer, la reubicación segura de proyectos Laravel, la consulta de registros bajo demanda y la interfaz compacta de Integraciones. También incorpora un CLI inicial de solo lectura. Ejecuta `lynko help`, `lynko doctor`, `lynko status`, `lynko sites list`, `lynko services list` o `lynko php list`. La CLI se incluye en `Lynko.app/Contents/Resources/cli/lynko`. Los comandos start/stop y la consulta de logs por proyecto siguen reservados a la interfaz hasta compartir de forma segura la capa de control y el índice de registros.
 
 Consulta [BUILDING.md](BUILDING.md), [ARCHITECTURE.md](ARCHITECTURE.md), [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md) y [RELEASE.md](RELEASE.md). GitHub Actions valida Rust, Shell, Perl y compila el bundle en macOS moderno. Esta CI no certifica macOS Monterey ni el hardware Intel; la publicación Intel requiere validación en un Mac Intel real con Monterey 12.7.6.
 
