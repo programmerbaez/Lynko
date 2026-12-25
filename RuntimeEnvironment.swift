@@ -39,11 +39,27 @@ enum RuntimeProbe {
         } catch { return (-1,error.localizedDescription) }
     }
     private static func paths(_ name:String)->[String] {
-        let roots=[managedRoot.path,"/opt/local/bin","/usr/local/bin","/opt/homebrew/bin","/usr/bin","/bin"] +
+        let roots=["/opt/local/bin","/usr/local/bin","/opt/homebrew/bin","/usr/bin","/bin"] +
             (ProcessInfo.processInfo.environment["PATH"] ?? "").split(separator:":").map(String.init)
+        var candidates=roots.map { URL(fileURLWithPath:$0).appendingPathComponent(name).path }
+        if name == "php" {
+            for root in roots {
+                if let entries=try? fm.contentsOfDirectory(atPath:root) {
+                    candidates += entries.filter { $0.range(of:"^php[0-9]{2,3}$",options:.regularExpression) != nil }
+                        .map { URL(fileURLWithPath:root).appendingPathComponent($0).path }
+                }
+            }
+        }
+        let managedKind=managedRoot.appendingPathComponent(name == "composer" ? "composer" : name)
+        if name == "composer" {
+            candidates.append(managedRoot.appendingPathComponent("composer.phar").path)
+        } else if let versions=try? fm.contentsOfDirectory(atPath:managedKind.path) {
+            for version in versions {
+                candidates.append(managedKind.appendingPathComponent(version).appendingPathComponent("bin").appendingPathComponent(name).path)
+            }
+        }
         var seen=Set<String>()
-        return roots.map { URL(fileURLWithPath:$0).appendingPathComponent(name).path }
-            .filter { fm.isExecutableFile(atPath:$0) && seen.insert($0).inserted }
+        return candidates.filter { fm.isExecutableFile(atPath:$0) && seen.insert($0).inserted }
     }
     private static func origin(_ p:String)->RuntimeOrigin {
         if p.hasPrefix(managedRoot.path+"/") { return .lynko }
