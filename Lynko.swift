@@ -269,6 +269,7 @@ struct Dashboard: View {
     let clock = Timer.publish(every:2,on:.main,in:.common).autoconnect()
     @State private var query = ""
     @State private var persistenceNotice = ""
+    @State private var securityFindings = [String]()
     @AppStorage("glass") private var glass = true
     @AppStorage("appearance") private var appearance = "sistema"
     @Environment(\.accessibilityReduceTransparency) private var reduced
@@ -522,6 +523,8 @@ struct Dashboard: View {
                 } catch { persistenceNotice = error.localizedDescription }
             }
             if !persistenceNotice.isEmpty { Text(persistenceNotice).font(DS.TypeStyle.meta).foregroundColor(.secondary).textSelection(.enabled) }
+            Button("Revisar permisos locales") { securityFindings = LynkoSecurityAudit.inspect() }
+            ForEach(securityFindings, id: \.self) { finding in Text(finding).font(DS.TypeStyle.meta).foregroundColor(.orange) }
             Button("Mostrar datos locales") { NSWorkspace.shared.open(dataDir) }
         }
     }
