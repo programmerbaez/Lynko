@@ -490,7 +490,8 @@ struct Dashboard: View {
             ForEach(0..<9) { i in
                 Button(pages[i]) { page = i }.keyboardShortcut(KeyEquivalent(Character(String(i+1))))
             }
-            Button("Depurador") { page = 10 }.keyboardShortcut("d",modifiers:[.command,.shift])\n            Button("Doctor y Monitor") { page = 15 }.keyboardShortcut("h",modifiers:[.command,.shift])
+            Button("Depurador") { page = 10 }.keyboardShortcut("d",modifiers:[.command,.shift])
+            Button("Doctor y Monitor") { page = 15 }.keyboardShortcut("h",modifiers:[.command,.shift])
             Button("Dumps") { page = 9 }.keyboardShortcut("m",modifiers:[.command,.shift])
             Button("Integraciones") { page = 11 }.keyboardShortcut("i",modifiers:[.command,.shift])
         }.frame(width:0,height:0).clipped().opacity(0)
@@ -512,7 +513,8 @@ struct Dashboard: View {
             Button("Seleccionar PHP…") { if let path = choose(false) { php = path } }
             Text("Los sitios en Automático utilizan esta preferencia. Si escribes php, Lynko buscará una instalación local al iniciar.")
             }.panel()
-        case 6...12: extra\n        case 15: DoctorMonitorPanel(model:model,tools:tools)
+        case 6...12: extra
+        case 15: DoctorMonitorPanel(model:model,tools:tools)
         case 14: UpdatesPanel(center:updates,model:model)
         default:
             LynkoLogo(size:112)
