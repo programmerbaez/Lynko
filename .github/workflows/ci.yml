@@ -47,23 +47,31 @@ jobs:
           ! git ls-files | grep -E '(^|/)(\.DS_Store|Compilacion\.log|Diagnostico\.txt|target/|dist/)'
           ! git grep -nE '(BEGIN (RSA|OPENSSH|EC) PRIVATE KEY|gh[pousr]_[A-Za-z0-9]{20,})' -- ':!*.md'
   macos:
-    name: Native macOS app build (not Monterey certification)
+    name: Native macOS packaging (not Monterey certification)
     runs-on: macos-14
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
-      - name: Build app and verify bundle
-        env:
-          LYNKO_PACKAGE: "1"
-        run: bash Compilar.command
-      - name: Verify package metadata
+      - name: Build and package locally
+        run: bash Empaquetar.command
+      - name: Verify ZIP, manifest and bundle
         run: |
-          /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' dist/Lynko.app/Contents/Info.plist | grep -Fx "$(cat VERSION)"
+          version="$(cat VERSION)"
+          arch="$(uname -m)"
+          archive="dist/Lynko-$version-macOS-$arch.zip"
+          manifest="dist/Lynko-$version-macOS-$arch.manifest.json"
+          test -s "$archive" && test -s "$manifest"
+          unzip -tq "$archive"
+          shasum -a 256 -c "$archive.sha256"
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' dist/Lynko.app/Contents/Info.plist | grep -Fx "$version"
           /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' dist/Lynko.app/Contents/Info.plist | grep -Fx 'dev.baez.Lynko'
-          lipo -verify_arch "$(uname -m)" dist/Lynko.app/Contents/MacOS/Lynko
+          lipo -verify_arch "$arch" dist/Lynko.app/Contents/MacOS/Lynko
           codesign --verify --deep --strict dist/Lynko.app
       - uses: actions/upload-artifact@v4
         with:
           name: Lynko-1.6.0-macos-native-ci
-          path: dist/Lynko.app
+          path: |
+            dist/Lynko-1.6.0-macOS-*.zip
+            dist/Lynko-1.6.0-macOS-*.sha256
+            dist/Lynko-1.6.0-macOS-*.manifest.json
           if-no-files-found: error
