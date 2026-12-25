@@ -101,18 +101,20 @@ final class Model: ObservableObject {
         smtp = message(mail_start(inbox.path,1025))
         do {
             try PersistenceStore.shared.open()
+            var needsIdentityRewrite = false
             if fm.fileExists(atPath: settings.path) {
-                sites = try JSONDecoder().decode([Site].self, from: Data(contentsOf: settings))
-                sites = try PersistenceStore.shared.importLegacySites(sites)
-                let raw = (try? JSONSerialization.jsonObject(with: Data(contentsOf: settings))) as? [[String: Any]]
-                if raw?.contains(where: { $0["projectID"] == nil }) == true {
-                    let archive = dataDir.appendingPathComponent("migration-backup-\(Int(Date().timeIntervalSince1970))")
+                let original = try Data(contentsOf: settings)
+                sites = try JSONDecoder().decode([Site].self, from: original)
+                let raw = (try? JSONSerialization.jsonObject(with: original)) as? [[String: Any]]
+                needsIdentityRewrite = raw?.contains(where: { $0["projectID"] == nil }) == true
+                if needsIdentityRewrite {
+                    let archive = dataDir.appendingPathComponent("migration-backup-" + UUID().uuidString)
                     try fm.createDirectory(at: archive, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
                     try fm.copyItem(at: settings, to: archive.appendingPathComponent("sites.json"))
-                    try JSONEncoder().encode(sites).write(to: settings, options: .atomic)
                 }
             }
             sites = try PersistenceStore.shared.importLegacySites(sites)
+            if needsIdentityRewrite { try JSONEncoder().encode(sites).write(to: settings, options: .atomic) }
             try PersistenceStore.shared.importUserDefaults()
             let keychainFailures = LynkoKeychain.shared.migrateLegacyCredentials(in: dataDir)
             if !keychainFailures.isEmpty { self.error = "No se pudieron copiar algunas credenciales al llavero. Los archivos originales siguen intactos." }
