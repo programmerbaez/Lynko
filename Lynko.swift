@@ -151,6 +151,44 @@ final class Model: ObservableObject {
             startPHP(added,queue:false)
         }
     }
+    func relocate(_ site:Site) {
+        guard !running.contains(site.port), !starting.contains(site.port) else {
+            error = "Detén el servidor antes de cambiar la ubicación del proyecto."
+            return
+        }
+        guard let selected = choose(true) else { return }
+        let path = URL(fileURLWithPath:selected).resolvingSymlinksInPath().standardizedFileURL.path
+        guard fm.fileExists(atPath:path + "/artisan"),
+              fm.fileExists(atPath:path + "/public/index.php"),
+              fm.fileExists(atPath:path + "/vendor/autoload.php") else {
+            error = "La carpeta seleccionada no parece una raíz Laravel completa. Se requieren artisan, public/index.php y vendor/autoload.php."
+            return
+        }
+        guard !sites.contains(where:{ $0.id != site.id && URL(fileURLWithPath:$0.root).resolvingSymlinksInPath().standardizedFileURL.path == path }) else {
+            error = "La nueva carpeta ya está registrada como otro proyecto."
+            return
+        }
+        guard path != URL(fileURLWithPath:site.root).resolvingSymlinksInPath().standardizedFileURL.path else { return }
+        let moved = Site(root:path,port:site.port,php:site.php,projectID:site.projectID)
+        save(sites.map { $0.id == site.id ? moved : $0 })
+        guard sites.first(where:{$0.id == site.id})?.root == path else { return }
+        // Conserva los perfiles y preferencias vinculados a la ruta anterior.
+        let defaults = UserDefaults.standard
+        let migrations = [
+            (ProjectRuntimeProfile.key(site.root),ProjectRuntimeProfile.key(path)),
+            (Startup.key(site),Startup.key(moved)),
+            ("debug." + site.root,"debug." + path),
+            ("dumps." + site.root,"dumps." + path)
+        ]
+        for (oldKey,newKey) in migrations where oldKey != newKey {
+            if let value = defaults.object(forKey:oldKey), defaults.object(forKey:newKey) == nil {
+                defaults.set(value,forKey:newKey)
+            }
+        }
+        startupFailures.removeValue(forKey:site.id)
+        error = "Ubicación actualizada: " + path
+        refresh()
+    }
     func addProjects(_ folders:[String],php:String) -> (added:Int,skipped:Int) {
         var added = 0
         var skipped = 0
@@ -442,6 +480,9 @@ struct Dashboard: View {
             Button { NSWorkspace.shared.open(URL(string:site.url)!) } label: {
                 Image(systemName:"arrow.up.right.square")
             }.buttonStyle(LynkoButton(.icon)).help("Abrir " + site.url).disabled(!live)
+            Button { model.relocate(site) } label: {
+                Image(systemName:"folder.badge.gearshape")
+            }.buttonStyle(LynkoButton(.icon)).help("Cambiar ubicación de " + site.name)
             Button { model.toggle(site,false) } label: {
                 Image(systemName:managed ? "stop.fill" : "play.fill")
             }.buttonStyle(LynkoButton(.icon)).help((managed ? "Detener " : "Iniciar ") + site.name).disabled(model.starting.contains(site.port))
