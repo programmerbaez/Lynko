@@ -85,6 +85,8 @@ JSON
 close $lock;
 is(resolve('php','php',$root)->{path},$managed83,
    'Composer selecciona la versión más baja que satisface el proyecto y las dependencias bloqueadas');
+is(resolve('php','php',$root)->{version},'8.3.12',
+   'devuelve la versión real del PHP automático seleccionado');
 
 # If no installed PHP satisfies Composer, fail clearly instead of silently
 # starting with a newer incompatible runtime.
@@ -98,6 +100,7 @@ like($incompatible->{message},qr/restricciones de Composer/,'explica que ninguna
 # Explicit per-site selection remains authoritative, even when it conflicts
 # with Composer metadata; manual choice is never silently replaced.
 is(resolve($managed86,'php',$root)->{path},$managed86,'la selección manual se respeta frente a Composer');
+is(resolve($managed86,'php',$root)->{version},'8.6.1','devuelve la versión real de la selección manual');
 
 unlink $root.'/composer.json';
 unlink $root.'/composer.lock';
