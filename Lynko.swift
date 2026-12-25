@@ -41,14 +41,43 @@ struct Site: Codable, Identifiable {
     var worker: UInt16 { port + 20000 }
     var log: String { dataDir.appendingPathComponent("\(port).log").path }
 }
+struct ManagedProcess:Decodable,Identifiable {
+    let id:String
+    let owner:String
+    let executable:String
+    let pid:UInt32
+    let processGroup:UInt32?
+    let port:UInt16
+    let kind:Int32
+    let state:String
+    let startedAt:TimeInterval
+    let uptime:TimeInterval
+    let exitCode:Int32?
+    let lastError:String?
+    let log:String
+    let restartPolicy:String
+    let restartAttempts:Int
+    enum CodingKeys:String,CodingKey {
+        case id,owner,executable,pid,port,kind,state,uptime,log
+        case processGroup = "process_group"
+        case startedAt = "started_at"
+        case exitCode = "exit_code"
+        case lastError = "last_error"
+        case restartPolicy = "restart_policy"
+        case restartAttempts = "restart_attempts"
+    }
+}
 final class Model: ObservableObject {
     @Published var page = 0
     @Published var startupFailures = [String:String]()
     var launchIDs = [UInt16:UUID]()
+    var launchGeneration = 0
     @Published var sites = [Site]()
     @Published var starting = Set<UInt16>()
     @Published var phpPaths = [UInt16:String]()
     @Published var running = Set<UInt16>()
+    @Published var processes = [ManagedProcess]()
+    private var refreshInFlight = false
     @Published var error = ""
     @Published var smtp = ""
     var writable = true
@@ -102,26 +131,55 @@ final class Model: ObservableObject {
         return (added,skipped)
     }
     func refresh() {
-        var active = Set<UInt16>()
-        for s in sites {
-            for p in [s.port,s.worker] {
-                if job_state(p,false) { active.insert(p) }
-                else if running.contains(p) {
-                    if p == s.port {
-                        Tools.shared.stop("tunnel-\(p)")
-                        startupFailures[s.id] = "PHP se detuvo. Consulta el registro."
+        guard !refreshInFlight else { return }
+        refreshInFlight = true
+        DispatchQueue.global(qos:.utility).async { [weak self] in
+            let raw = message(job_snapshot())
+            let records = (try? JSONDecoder().decode([ManagedProcess].self,from:Data(raw.utf8))) ?? []
+            let mailHealthy = mail_state(1025)
+            DispatchQueue.main.async {
+                guard let owner = self else { return }
+                owner.refreshInFlight = false
+                owner.processes = records
+                owner.smtp = mailHealthy ? "" : "SMTP no disponible en 127.0.0.1:1025"
+                let active = Set(records.filter { $0.state == "healthy" || $0.state == "running" }.map { $0.port })
+                owner.starting.formUnion(records.filter { $0.state == "starting" || $0.state == "stopping" }.map { $0.port })
+                for site in owner.sites {
+                    if let record = records.first(where: { $0.port == site.port }),
+                       record.state == "failed" || record.state == "degraded" {
+                        let reason = record.lastError ?? (record.state == "degraded" ? "El proceso existe, pero el servicio no responde." : "El proceso terminó.")
+                        owner.startupFailures[site.id] = reason
+                        if record.state == "failed" { owner.phpPaths.removeValue(forKey:site.port) }
                     }
-                    error = s.name + " se detuvo. Consulta el registro."
+                    if !active.contains(site.port), owner.running.contains(site.port) {
+                        Tools.shared.stop("tunnel-\(site.port)")
+                        owner.error = site.name + " dejó de estar disponible. Consulta el registro."
+                    }
                 }
+                owner.running = active
+                owner.phpPaths = owner.phpPaths.filter { active.contains($0.key) }
             }
         }
-        if active != running { running = active; phpPaths = phpPaths.filter { active.contains($0.key) } }
+    }
+    func stopJob(_ port:UInt16,completion:(()->Void)? = nil) {
+        starting.insert(port)
+        processLifecycleQueue.async {
+            let remains = job_state(port,true)
+            DispatchQueue.main.async {
+                self.starting.remove(port)
+                if remains { self.error = "No se pudo confirmar la detención del proceso en el puerto \(port)." }
+                self.refresh()
+                completion?()
+            }
+        }
     }
     func toggle(_ site: Site, _ queue: Bool) {
         let p = queue ? site.worker : site.port
-        if running.contains(p) { if !queue { Tools.shared.stop("tunnel-\(p)") }; _ = job_state(p,true); running.remove(p) }
-        else { startPHP(site,queue:queue); return }
-        refresh()
+        let managed = processes.contains { $0.port == p && !["failed","stopped"].contains($0.state) }
+        if managed || running.contains(p) {
+            if !queue { Tools.shared.stop("tunnel-\(p)") }
+            stopJob(p)
+        } else { startPHP(site,queue:queue) }
     }
 
     func removeSite(_ site:Site) {
@@ -131,8 +189,8 @@ final class Model: ObservableObject {
         launchIDs.removeValue(forKey:worker)
         starting.remove(port)
         starting.remove(worker)
-        _ = job_state(port,true)
-        _ = job_state(worker,true)
+        stopJob(port)
+        stopJob(worker)
         running.remove(port)
         running.remove(worker)
         phpPaths.removeValue(forKey:port)
@@ -311,22 +369,31 @@ struct Dashboard: View {
             Button { model.startSites(automatic:false) } label: { Label("Iniciar todos",systemImage:"play.fill") }.disabled(model.sites.isEmpty)
             Button { page = 4 } label: { Label("Abrir correo",systemImage:"envelope") }
             Spacer()
-            Button("Detener PHP") { model.stopPHP() }.disabled(model.running.isEmpty && model.starting.isEmpty)
+            Button("Detener PHP") { model.stopPHP() }
+                .disabled(!model.processes.contains(where:{ !["failed","stopped"].contains($0.state) }) && model.starting.isEmpty)
         }
     }
     private func environmentRow(_ site:Site) -> some View {
         let live = model.running.contains(site.port)
+        let process = model.processes.first(where:{ $0.port == site.port })
+        let managed = process.map { !["failed","stopped"].contains($0.state) } ?? false
         return HStack(spacing:DS.Space.m) {
             Image(systemName:"folder").foregroundColor(.secondary)
-            Text(site.name).lineLimit(1).help(site.root)
+            VStack(alignment:.leading,spacing:2) {
+                Text(site.name).lineLimit(1).help(site.root)
+                if let process {
+                    Text("PID \\(process.pid) · \\(process.state) · \\(Int(process.uptime)) s")
+                        .font(DS.TypeStyle.meta).foregroundColor(process.state == "healthy" ? .secondary : .orange)
+                }
+            }
             Spacer()
             StatusPill(live:live,port:site.port)
             Button { NSWorkspace.shared.open(URL(string:site.url)!) } label: {
                 Image(systemName:"arrow.up.right.square")
             }.buttonStyle(LynkoButton(.icon)).help("Abrir " + site.url).disabled(!live)
             Button { model.toggle(site,false) } label: {
-                Image(systemName:live ? "stop.fill" : "play.fill")
-            }.buttonStyle(LynkoButton(.icon)).help((live ? "Detener " : "Iniciar ") + site.name).disabled(model.starting.contains(site.port))
+                Image(systemName:managed ? "stop.fill" : "play.fill")
+            }.buttonStyle(LynkoButton(.icon)).help((managed ? "Detener " : "Iniciar ") + site.name).disabled(model.starting.contains(site.port))
         }.padding(DS.Space.s).modifier(HoverRow(selected:false))
     }
     var overview:some View {
@@ -411,13 +478,32 @@ struct Dashboard: View {
     }
     func card(_ s: Site) -> some View {
         let busy = model.running.contains(s.worker)
+        let managed = model.processes.first(where:{ $0.port == (page == 3 ? s.worker : s.port) })
         return VStack(alignment:.leading,spacing:10) {
                 Text(s.name).font(DS.TypeStyle.section)
                 Text(s.root).font(DS.TypeStyle.mono).foregroundColor(.secondary).textSelection(.enabled)
+                if let managed {
+                    Label("PID \\(managed.pid) · \\(managed.state) · \\(Int(managed.uptime)) s",
+                          systemImage:managed.state == "healthy" || managed.state == "running" ? "checkmark.circle" : "exclamationmark.triangle")
+                        .font(DS.TypeStyle.meta)
+                    if let reason = managed.lastError { Text(reason).font(DS.TypeStyle.meta).foregroundColor(.orange) }
+                }
                 if page == 3 {
-                    Button(busy ? "Detener cola" : "Iniciar cola") { model.toggle(s,true) }
+                    HStack {
+                        Button(busy ? "Detener cola" : "Iniciar cola") { model.toggle(s,true) }
+                            .disabled(model.starting.contains(s.worker))
+                        Button("Reiniciar cola") { model.stopJob(s.worker) { model.startPHP(s,queue:true) } }
+                            .disabled(!model.processes.contains(where:{ $0.port == s.worker && !["failed","stopped"].contains($0.state) }) || model.starting.contains(s.worker))
+                        Button("Registro") { NSWorkspace.shared.open(URL(fileURLWithPath:s.log)) }
+                    }
                 } else {
-                    Button("Registro de procesos") { NSWorkspace.shared.open(URL(fileURLWithPath:s.log)) }.disabled(!fm.fileExists(atPath:s.log))
+                    HStack {
+                        Button("Iniciar / detener PHP") { model.toggle(s,false) }
+                            .disabled(model.starting.contains(s.port))
+                        Button("Reiniciar PHP") { model.stopJob(s.port) { model.startPHP(s,queue:false) } }
+                            .disabled(!model.processes.contains(where:{ $0.port == s.port && !["failed","stopped"].contains($0.state) }) || model.starting.contains(s.port))
+                        Button("Registro de procesos") { NSWorkspace.shared.open(URL(fileURLWithPath:s.log)) }.disabled(!fm.fileExists(atPath:s.log))
+                    }
                     Button("Registros de Laravel") { NSWorkspace.shared.open(URL(fileURLWithPath:s.root + "/storage/logs")) }
                 }
             }.panel()

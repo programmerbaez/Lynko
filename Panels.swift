@@ -54,13 +54,25 @@ struct ExtraPanels: View {
         }
     }
     func database(_ title:String,_ key:String,_ package:String,_ port:Int) -> some View {
+        let serviceState = tools.state(key)
         VStack(alignment:.leading,spacing:DS.Space.m) {
                 Text("\(title)  ·  127.0.0.1:\(port)").font(DS.TypeStyle.section)
+                HStack {
+                    Label("Estado: " + serviceState,systemImage:serviceState == "healthy" ? "checkmark.circle" : "exclamationmark.circle")
+                    if let process = tools.tasks[key] {
+                        Text("PID " + String(process.processIdentifier))
+                    }
+                    if let started = tools.startedAt[key] {
+                        Text("\\(Int(Date().timeIntervalSince(started))) s")
+                    }
+                }.font(DS.TypeStyle.meta).foregroundColor(.secondary)
+                if let failure = tools.lastErrors[key] { Text(failure).font(DS.TypeStyle.meta).foregroundColor(.orange) }
                 HStack {
                     Button("Instalar") { tools.install(package) }.disabled(tools.active(key))
                     Button(tools.active(key) ? "Detener" : "Iniciar") {
                         if tools.active(key) { tools.stop(key) } else { tools.script(key,"service.sh",[key]) }
                     }
+                    Button("Reiniciar") { tools.restart(key) }.disabled(!tools.active(key))
                     Button("Copiar .env") {
                         if let text = try? String(contentsOf:local(key + "/laravel.env"),encoding:.utf8) {
                             copyText(text); tools.status = "Configuración con contraseña copiada al portapapeles"
