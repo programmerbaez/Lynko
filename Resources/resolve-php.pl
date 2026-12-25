@@ -160,6 +160,7 @@ sub branch_matches {
             my $wildcard=($raw =~ s/\.\*$//);
             my ($parts,$count)=parse_version($raw);
             return 0 unless $parts;
+            return 0 if $wildcard && $operator && $operator ne '=' && $operator ne '==';
             if ($operator eq '^' || $operator eq '~' || $wildcard || (!$operator && $count<3)) {
                 push @checks,['>=',$parts];
                 my $index;
