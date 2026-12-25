@@ -34,11 +34,10 @@ private func mailData(_ mode:String,_ args:[String]) throws -> Data {
     let pipe = Pipe()
     task.executableURL = URL(fileURLWithPath:"/usr/bin/perl")
     task.arguments = [resources.appendingPathComponent("mail.pl").path,mode] + args
-    if mode == "index" {
-        var env = ProcessInfo.processInfo.environment
-        env["FARO_MAIL_SITES"] = settings.path
-        task.environment = env
-    }
+    var env = ProcessInfo.processInfo.environment
+    env["FARO_MAIL_SITES"] = settings.path
+    env["FARO_MAIL_ROOT"] = inbox.path
+    task.environment = env
     task.standardOutput = pipe
     task.standardInput = FileHandle.nullDevice
     task.standardError = FileHandle.nullDevice
