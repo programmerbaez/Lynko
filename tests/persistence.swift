@@ -44,12 +44,14 @@ struct PersistenceTests {
 
         let backup = dataDir.appendingPathComponent("backup.sqlite")
         _ = try store.backup(destination: backup)
-        precondition(try PersistenceStore.validateDatabase(at: backup), "integridad del respaldo")
+        let backupValid = try PersistenceStore.validateDatabase(at: backup)
+        precondition(backupValid, "integridad del respaldo")
         precondition(fm.fileExists(atPath: backup.appendingPathExtension("json").path), "metadatos de respaldo")
 
         let corrupt = dataDir.appendingPathComponent("corrupt.sqlite")
         try Data("not sqlite".utf8).write(to: corrupt)
-        precondition(try !PersistenceStore.validateDatabase(at: corrupt), "rechazo de respaldo corrupto")
+        let corruptValid = try PersistenceStore.validateDatabase(at: corrupt)
+        precondition(!corruptValid, "rechazo de respaldo corrupto")
 
         print("OK: SQLite, migración repetida, UUID, movimiento, duplicados, preferencias y respaldo")
     }
