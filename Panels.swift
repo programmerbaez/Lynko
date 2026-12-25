@@ -43,15 +43,7 @@ struct ExtraPanels: View {
         RuntimeTable(kind:"node",selection:$node,tools:tools).id("node")
     }
     var databases:some View {
-        VStack(alignment:.leading,spacing:DS.Space.m) {
-            Text("Bases de datos locales").font(DS.TypeStyle.section)
-            Text("La primera ejecución crea datos privados y credenciales nuevas. Copia la configuración solo cuando el registro indique que está listo.")
-            database("MySQL 8","mysql","mysql8",13306)
-            database("PostgreSQL 16","postgres","postgresql16",15432)
-            database("Redis","redis","redis",16379)
-            Divider()
-            Text("Colas Laravel").font(DS.TypeStyle.section)
-        }
+        ServiceHub(tools:tools,model:model)
     }
     func database(_ title:String,_ key:String,_ package:String,_ port:Int) -> some View {
         let serviceState = tools.state(key)
