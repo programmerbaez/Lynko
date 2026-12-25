@@ -28,9 +28,9 @@ Para comprobar el detector con ejecutables simulados usa `perl tests/php-resolve
 
 ## Actualizaciones desde GitHub
 
-La primera instalación desde el código fuente de 1.0.1 requiere ejecutar `bash Compilar.command` una vez. Cierra la versión anterior antes de compilar. El panel Actualizaciones consulta https://api.github.com/repos/programmerbaez/Lynko/releases/latest sin token y sigue hasta cinco redirecciones HTTPS. El botón Buscar ahora funciona bajo demanda. La consulta diaria es opcional y solo se realiza mientras Lynko está abierto. La descarga e instalación requieren tu intervención.
+La primera instalación desde el código fuente de 1.0.2 requiere ejecutar `bash Compilar.command` una vez. Cierra la versión anterior antes de compilar. El panel Actualizaciones consulta https://api.github.com/repos/programmerbaez/Lynko/releases/latest sin token y sigue hasta cinco redirecciones HTTPS. El botón Buscar ahora funciona bajo demanda. La consulta diaria es opcional y solo se realiza mientras Lynko está abierto. La descarga e instalación requieren tu intervención.
 
-Lynko comprueba etiquetas estables con tres números, por ejemplo v1.0.1. Los commits a main, los borradores, las versiones preliminares y los ZIP de código fuente que genera GitHub no se instalan. Si no hay publicaciones, Lynko lo indica. Cuando hay una versión superior, muestra las notas y el enlace. Selecciona Descargar y luego Instalar y reiniciar para confirmar. Lynko detiene los sitios, las colas y los servicios que gestiona. Si una instalación o inicialización sigue en curso después de 60 segundos o un proceso tarda más de 30 segundos en cerrar, conserva la descarga y permite reintentar.
+Lynko comprueba etiquetas estables con tres números, por ejemplo v1.0.2. Los commits a main, los borradores, las versiones preliminares y los ZIP de código fuente que genera GitHub no se instalan. Si no hay publicaciones, Lynko lo indica. Cuando hay una versión superior, muestra las notas y el enlace. Selecciona Descargar y luego Instalar y reiniciar para confirmar. Lynko detiene los sitios, las colas y los servicios que gestiona. Si una instalación o inicialización sigue en curso después de 60 segundos o un proceso tarda más de 30 segundos en cerrar, conserva la descarga y permite reintentar.
 
 El actualizador exige un ZIP de hasta 256 MiB del mismo repositorio, con el SHA-256 que informa GitHub. Revisa el identificador de aplicación, la arquitectura, la versión, el mínimo de macOS y la firma local. La firma ad hoc no autentica al responsable del proyecto. El SHA-256 procede del mismo servicio que aloja el archivo. Instala solo si confías en quien controla las publicaciones. No se omiten los controles de macOS.
 
@@ -38,9 +38,9 @@ El reemplazo usa permisos de usuario. Si la carpeta no admite escritura, se pued
 
 ### Preparar una publicación en tu Mac
 
-1. Para la versión 1.0.1, comprueba que Info.plist indica 1.0.1 en CFBundleShortVersionString y 16 en CFBundleVersion. El número de la biblioteca Rust es independiente.
+1. Para la versión 1.0.2, comprueba que Info.plist indica 1.0.2 en CFBundleShortVersionString y 17 en CFBundleVersion. El número de la biblioteca Rust es independiente.
 2. Ejecuta `bash Empaquetar.command` desde la carpeta del proyecto. Genera el ZIP de Lynko.app y su archivo .sha256 en dist. No envía archivos a GitHub.
-3. En un repositorio con al menos un commit crea una publicación estable en https://github.com/programmerbaez/Lynko/releases/new con la etiqueta v1.0.1. Adjunta el archivo exacto Lynko-1.0.1-macOS-x86_64.zip para Intel. Para Apple Silicon genera y adjunta Lynko-1.0.1-macOS-arm64.zip en un Mac de esa arquitectura. También se acepta un binario universal empaquetado con el sufijo universal. El .sha256 es para comprobación manual. Lynko usa digest de la API. Marca la publicación como la más reciente.
+3. En un repositorio con al menos un commit crea una publicación estable en https://github.com/programmerbaez/Lynko/releases/new con la etiqueta v1.0.2. Adjunta el archivo exacto Lynko-1.0.2-macOS-x86_64.zip para Intel. Para Apple Silicon genera y adjunta Lynko-1.0.2-macOS-arm64.zip en un Mac de esa arquitectura. También se acepta un binario universal empaquetado con el sufijo universal. El .sha256 es para comprobación manual. Lynko usa digest de la API. Marca la publicación como la más reciente.
 4. Desde Lynko 1.0.0 pulsa Buscar ahora. La prueba local `perl tests/updates.pl` cubre la selección de paquetes sin publicar nada. El reemplazo y la apertura en Monterey requieren una prueba en macOS.
 
 ## Cambios en 0.5.0
@@ -61,7 +61,7 @@ El reemplazo usa permisos de usuario. Si la carpeta no admite escritura, se pued
 5. Pulsa Usar para seleccionar un ejecutable local. Node.js se aplica a las próximas tareas de Lynko. El PHP global se aplica a sitios nuevos. Para cambiar uno existente detén PHP y la cola, abre Sitios y elige su ejecutable. Los directorios privados están en ~/Library/Application Support/Faro/Runtimes. Lynko no edita tu perfil de Terminal. Las versiones antiguas pueden tener vulnerabilidades conocidas.
 6. La prueba sin red se ejecuta con `bash tests/catalog.sh`. Comprueba clasificación, filtros, detección y rutas con espacios. Durante el desarrollo se consultaron ambos índices y se descargó y verificó el archivo oficial de Node 22.14.0 Intel. El enlace SwiftUI y las instalaciones en Monterey quedan pendientes de prueba en un Mac.
 
-## Interfaz de Lynko 1.0.1
+## Interfaz de Lynko 1.0.2
 
 Cierra Lynko y extrae el ZIP en una carpeta nueva. Conserva la carpeta de datos existente. La app usa el mismo identificador y la misma estructura de sitios que la 0.2.0. El núcleo Rust continúa en 0.2.0.
 
