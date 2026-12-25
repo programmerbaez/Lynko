@@ -250,6 +250,11 @@ struct SiteBrowser:View {
         }
         return URL(fileURLWithPath:path).lastPathComponent
     }
+    private func phpSelectionLabel(_ s:Site) -> String {
+        guard s.php == "php" else { return phpLabel(s.php) }
+        if let version = model.phpVersions[s.port] { return "Automático · PHP " + version }
+        return "Automático"
+    }
     private func phpBusy(_ s:Site) -> Bool {
         model.starting.contains(s.port) || model.starting.contains(s.worker) ||
         model.running.contains(s.port) || model.running.contains(s.worker)
@@ -257,7 +262,7 @@ struct SiteBrowser:View {
     func configuration(_ s:Site) -> some View {
         VStack(alignment:.leading,spacing:13) {
             Row("Versión de PHP") {
-                Menu(phpLabel(s.php)) {
+                Menu(phpSelectionLabel(s)) {
                     Button("Automático") { change(s,"php") }
                     Divider()
                     ForEach(phpExecutables,id:\.self) { path in
@@ -280,7 +285,7 @@ struct SiteBrowser:View {
         VStack(alignment:.leading,spacing:DS.Space.m) {
             Text("Entorno del proyecto").font(DS.TypeStyle.section)
             Row("Carpeta") { Text(s.root).font(DS.TypeStyle.mono).textSelection(.enabled) }
-            Row("PHP") { Text(s.php).font(DS.TypeStyle.mono).textSelection(.enabled) }
+            Row("PHP") { Text(phpSelectionLabel(s)).font(DS.TypeStyle.mono).textSelection(.enabled) }
             Divider()
             ForEach(["artisan","vendor/autoload.php","public/index.php",".env","package.json"],id:\.self) { file in
                 let ok = fm.fileExists(atPath:s.root + "/" + file)
