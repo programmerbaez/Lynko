@@ -29,7 +29,7 @@ sub make_slow_php {
     my ($name)=@_;
     make_path(dirname($name));
     open my $f,'>',$name or die $!;
-    print $f "#!/bin/sh\nexec /bin/sleep 4\n";
+    print $f "#!/bin/sh\nexec /usr/bin/perl -e 'sleep 4'\n";
     close $f;
     chmod 0755,$name;
 }
