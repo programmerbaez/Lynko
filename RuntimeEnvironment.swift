@@ -89,7 +89,7 @@ struct ProjectRuntimeProfile: Codable {
 struct RuntimeWorkbench: View {
     let kind:RuntimeKind; @ObservedObject var model:Model
     @State private var records=[RuntimeRecord](); @State private var project=""
-    @State private var selection=""; @State private var notice=""
+    @State private var selection=""; @State private var notice=""; @State private var composerRecords=[RuntimeRecord](); @State private var requirements=""
     private var site:Site? { model.sites.first{$0.id == project} }
     var body:some View {
         VStack(alignment:.leading,spacing:DS.Space.m) {
@@ -104,6 +104,11 @@ struct RuntimeWorkbench: View {
                     ForEach(records.filter{$0.health == .healthy}){Text("\($0.version) · \($0.origin.label)").tag($0.path)}
                 }.onChange(of:selection){save($0)}
             }
+            if !requirements.isEmpty { Text(requirements).font(DS.TypeStyle.meta).foregroundColor(.secondary).textSelection(.enabled) }
+            if kind == .php && !composerRecords.isEmpty {
+                Text("Composer detectado").font(DS.TypeStyle.section)
+                ForEach(composerRecords) { item in Text("\(item.version) · \(item.path) · \(item.origin.label)").font(DS.TypeStyle.meta).textSelection(.enabled) }
+            }
             if records.isEmpty { Text("No se detectaron runtimes ejecutables. No se requiere Homebrew.").foregroundColor(.secondary) }
             ForEach(records){r in VStack(alignment:.leading,spacing:4){
                 HStack { Text("\(r.kind.title) \(r.version)").bold(); Spacer(); Text(r.origin.label).font(DS.TypeStyle.meta); Image(systemName:r.health == .healthy ? "checkmark.circle.fill":"exclamationmark.triangle.fill").foregroundColor(r.health == .healthy ? .green:.orange) }
@@ -117,7 +122,25 @@ struct RuntimeWorkbench: View {
         }.panel().onAppear { project=model.sites.first?.id ?? ""; refresh() }
         .onChange(of:project){_ in loadSelection()}
     }
-    private func refresh(){ DispatchQueue.global(qos:.utility).async { let found=RuntimeProbe.scan(kind); DispatchQueue.main.async { records=found; loadSelection() } } }
-    private func loadSelection(){ guard let s=site else {selection="";return}; let p=ProjectRuntimeProfile.load(s.root); selection=kind == .php ? (p.phpPath ?? ""):(p.nodePath ?? "") }
+    private func refresh(){ DispatchQueue.global(qos:.utility).async { let found=RuntimeProbe.scan(kind); let composer=kind == .php ? RuntimeProbe.scan(.composer):[]; DispatchQueue.main.async { records=found; composerRecords=composer; loadSelection() } } }
+    private func loadSelection(){
+        guard let s=site else {selection="";requirements="";return}
+        let p=ProjectRuntimeProfile.load(s.root)
+        selection=kind == .php ? (p.phpPath ?? ""):(p.nodePath ?? "")
+        var lines=[String]()
+        if let manifest=try? LynkoManifest.load(projectRoot:URL(fileURLWithPath:s.root)), let manifest {
+            lines.append("lynko.json · schema 1 · PHP: " + (manifest.runtime?.php ?? "sin requisito") + " · Node: " + (manifest.runtime?.node ?? "sin requisito"))
+        } else if fm.fileExists(atPath:s.root+"/lynko.json") { lines.append("lynko.json inválido o incompatible; revisa el archivo.") }
+        if kind == .node {
+            for name in [".nvmrc",".node-version"] {
+                let url=URL(fileURLWithPath:s.root).appendingPathComponent(name)
+                if let value=try? String(contentsOf:url,encoding:.utf8) { lines.append(name + ": " + value.trimmingCharacters(in:.whitespacesAndNewlines)) }
+            }
+            let package=URL(fileURLWithPath:s.root).appendingPathComponent("package.json")
+            if let data=try? Data(contentsOf:package), let object=(try? JSONSerialization.jsonObject(with:data)) as? [String:Any],
+               let engines=object["engines"] as? [String:Any], let node=engines["node"] { lines.append("package.json · engines.node: " + String(describing:node)) }
+        }
+        requirements=lines.joined(separator:"\n")
+    }
     private func save(_ value:String){ guard let s=site else{return}; var p=ProjectRuntimeProfile.load(s.root); if kind == .php {p.phpPath=value.isEmpty ? nil:value} else {p.nodePath=value.isEmpty ? nil:value}; do {try p.save(s.root);notice="Perfil guardado para "+s.name} catch {notice=error.localizedDescription} }
 }
