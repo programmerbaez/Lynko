@@ -46,7 +46,7 @@ final class PersistenceStore {
     private let lock = NSRecursiveLock()
     private var db: SQLiteDB?
     private(set) var databaseURL: URL = dataDir.appendingPathComponent("lynko.sqlite")
-    private let schemaVersion = 1
+    private let schemaVersion = 2
 
     private init() {}
 
@@ -101,7 +101,7 @@ final class PersistenceStore {
     private func migrate() throws {
         let current = Int(try scalar("PRAGMA user_version;") ?? "0") ?? 0
         guard current <= schemaVersion else { throw PersistenceError.incompatible(current) }
-        guard current < 1 else { return }
+        if current < 1 {
         try execute("BEGIN IMMEDIATE;")
         do {
             try execute("""
@@ -155,6 +155,48 @@ final class PersistenceStore {
             try? execute("ROLLBACK;")
             throw error
         }
+        }
+        if current == 1 { try backupBeforeMigration(to: 2) }
+        let latest = Int(try scalar("PRAGMA user_version;") ?? "0") ?? 0
+        if latest < 2 {
+            try execute("BEGIN IMMEDIATE;")
+            do {
+                try execute("""
+                CREATE TABLE mail_metadata(
+                  id TEXT PRIMARY KEY NOT NULL,
+                  project_id TEXT REFERENCES projects(id) ON DELETE SET NULL,
+                  subject TEXT NOT NULL, sender TEXT NOT NULL, recipient TEXT NOT NULL,
+                  received_at REAL NOT NULL, file_path TEXT NOT NULL, is_read INTEGER NOT NULL DEFAULT 0
+                );
+                CREATE INDEX mail_metadata_project_time ON mail_metadata(project_id,received_at);
+                PRAGMA user_version=2;
+                """)
+                let migrationName = quote("mail-metadata")
+                let migrationDate = quote(ISO8601DateFormatter().string(from: Date()))
+                let migrationResult = quote("ok")
+                try execute("INSERT INTO migration_history(version,name,completed_at,result) VALUES(2,\(migrationName),\(migrationDate),\(migrationResult));")
+                try execute("COMMIT;")
+            } catch {
+                try? execute("ROLLBACK;")
+                throw error
+            }
+        }
+    }
+
+    private func backupBeforeMigration(to version: Int) throws {
+        try execute("PRAGMA wal_checkpoint(FULL);")
+        let folder = dataDir.appendingPathComponent("Backups", isDirectory: true)
+        try fm.createDirectory(at: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+        let target = folder.appendingPathComponent("pre-migration-v" + String(version) + "-" + String(Int(Date().timeIntervalSince1970)) + ".sqlite")
+        try fm.copyItem(at: databaseURL, to: target)
+        guard try PersistenceStore.validateDatabase(at: target) else {
+            try? fm.removeItem(at: target)
+            throw PersistenceError.invalidBackup
+        }
+        let metadata = ["format": "lynko-pre-migration", "sourceSchemaVersion": String(version - 1),
+                        "createdAt": ISO8601DateFormatter().string(from: Date()), "containsKeychainSecrets": "false"]
+        let data = try JSONSerialization.data(withJSONObject: metadata, options: [.prettyPrinted, .sortedKeys])
+        try data.write(to: target.appendingPathExtension("json"), options: .atomic)
     }
 
     private func quote(_ value: String) -> String {
