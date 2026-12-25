@@ -32,10 +32,22 @@ func copyText(_ text: String) {
     NSPasteboard.general.setString(text, forType: .string)
 }
 struct Site: Codable, Identifiable {
+    let projectID: String
     let root: String
     let port: UInt16
     var php: String
-    var id: String { root }
+    var id: String { projectID }
+    enum CodingKeys: String, CodingKey { case projectID, root, port, php }
+    init(root: String, port: UInt16, php: String, projectID: String = UUID().uuidString.lowercased()) {
+        self.projectID = projectID; self.root = root; self.port = port; self.php = php
+    }
+    init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        projectID = try values.decodeIfPresent(String.self, forKey: .projectID) ?? UUID().uuidString.lowercased()
+        root = try values.decode(String.self, forKey: .root)
+        port = try values.decode(UInt16.self, forKey: .port)
+        php = try values.decode(String.self, forKey: .php)
+    }
     var name: String { URL(fileURLWithPath: root).lastPathComponent }
     var url: String { "http://127.0.0.1:\(port)" }
     var worker: UInt16 { port + 20000 }
@@ -87,16 +99,32 @@ final class Model: ObservableObject {
         _ = PHPResolver.inherited
         setenv("PATH",toolPath,1)
         smtp = message(mail_start(inbox.path,1025))
-        if fm.fileExists(atPath: settings.path) {
-            do { sites = try JSONDecoder().decode([Site].self,from: Data(contentsOf: settings)) }
-            catch { writable = false; self.error = "Revisa sites.json. " + error.localizedDescription }
+        do {
+            try PersistenceStore.shared.open()
+            if fm.fileExists(atPath: settings.path) {
+                sites = try JSONDecoder().decode([Site].self, from: Data(contentsOf: settings))
+                try PersistenceStore.shared.importLegacySites(sites)
+                let raw = (try? JSONSerialization.jsonObject(with: Data(contentsOf: settings))) as? [[String: Any]]
+                if raw?.contains(where: { $0["projectID"] == nil }) == true {
+                    let archive = dataDir.appendingPathComponent("migration-backup-\(Int(Date().timeIntervalSince1970))")
+                    try fm.createDirectory(at: archive, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+                    try fm.copyItem(at: settings, to: archive.appendingPathComponent("sites.json"))
+                    try JSONEncoder().encode(sites).write(to: settings, options: .atomic)
+                }
+            }
+            try PersistenceStore.shared.importLegacySites(sites)
+        } catch {
+            writable = false
+            self.error = "No se pudo inicializar la persistencia segura. Los datos originales se conservaron. " + error.localizedDescription
         }
         refresh()
     }
     func save(_ next: [Site]) {
         guard writable else { error = "Revisa sites.json antes de guardar"; return }
         do {
-            try JSONEncoder().encode(next).write(to: settings,options: .atomic)
+            try PersistenceStore.shared.open()
+            try PersistenceStore.shared.importLegacySites(next)
+            try JSONEncoder().encode(next).write(to: settings, options: .atomic)
             sites = next
             let ids = Set(next.map { $0.id })
             startupFailures = startupFailures.filter { ids.contains($0.key) }
