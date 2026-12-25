@@ -268,6 +268,7 @@ struct Dashboard: View {
     let icons = ["square.grid.2x2","globe","terminal","server.rack","envelope","doc.text","hexagon","lock.shield","network","tray.full","ladybug","puzzlepiece","keyboard","info.circle","arrow.down.circle"]
     let clock = Timer.publish(every:2,on:.main,in:.common).autoconnect()
     @State private var query = ""
+    @State private var persistenceNotice = ""
     @AppStorage("glass") private var glass = true
     @AppStorage("appearance") private var appearance = "sistema"
     @Environment(\.accessibilityReduceTransparency) private var reduced
@@ -510,6 +511,17 @@ struct Dashboard: View {
             Text("Desarrollo local sin complicaciones.").foregroundColor(.secondary)
             Button("Buscar actualizaciones") { page = 14; updates.check() }
             Text("Aplicación independiente para desarrollo local en macOS Monterey 12.7.6 o posterior.")
+            Button("Crear respaldo de persistencia") {
+                do {
+                    let folder = local("Backups")
+                    let name = "Lynko-" + String(Int(Date().timeIntervalSince1970)) + ".sqlite"
+                    let target = folder.appendingPathComponent(name)
+                    let saved = try PersistenceStore.shared.backup(destination: target)
+                    persistenceNotice = "Respaldo SQLite verificado. No incluye contraseñas del Keychain, correos ni runtimes."
+                    NSWorkspace.shared.activateFileViewerSelecting([saved])
+                } catch { persistenceNotice = error.localizedDescription }
+            }
+            if !persistenceNotice.isEmpty { Text(persistenceNotice).font(DS.TypeStyle.meta).foregroundColor(.secondary).textSelection(.enabled) }
             Button("Mostrar datos locales") { NSWorkspace.shared.open(dataDir) }
         }
     }
