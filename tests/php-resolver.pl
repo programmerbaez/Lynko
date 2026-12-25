@@ -101,7 +101,7 @@ is(resolve($managed86,'php',$root)->{path},$managed86,'la selección manual se r
 
 unlink $root.'/composer.json';
 unlink $root.'/composer.lock';
-is(resolve('php',$manual)->{path},$managed86,'el sitio en Automático sigue usando la detección global');
+is(resolve('php',$manual)->{path},$manual,'el sitio en Automático sigue usando la preferencia global');
 is(resolve($herd,$manual)->{path},$herd,'se conserva PHP fijado por sitio');
 is(resolve('php84','php')->{path},$herd,'nombre versionado');
 make_php($manual,'8.6.1',1);
