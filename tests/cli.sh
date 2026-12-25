@@ -7,7 +7,8 @@ tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 export HOME="$tmp/home"
 mkdir -p "$HOME"
-"$bin" --version | grep -Fx "lynko 1.6.0"
+expected_version="$(tr -d '[:space:]' < VERSION)"
+"$bin" --version | grep -Fx "lynko $expected_version"
 "$bin" help | grep -q 'doctor'
 "$bin" doctor --json | grep -q '"architecture"'
 "$bin" status --json | grep -q '"database_exists":false'
