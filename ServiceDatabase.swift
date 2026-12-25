@@ -236,7 +236,12 @@ struct ServiceHub: View {
             Divider()
             backupPanel
         }.panel()
-        .onAppear { selectedProject = model.sites.first?.id ?? ""; refresh(); reloadBackups() }
+        .onAppear {
+            selectedProject = model.sites.first?.id ?? ""
+            if !selectedProject.isEmpty { profile = ProjectDatabaseProfile.load(selectedProject) }
+            refresh()
+            reloadBackups()
+        }
         .onChange(of: selectedProject) { value in
             if !value.isEmpty { profile = ProjectDatabaseProfile.load(value) }
         }
