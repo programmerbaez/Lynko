@@ -248,12 +248,16 @@ struct DoctorMonitorPanel: View {
             .onAppear(perform: handleAppear)
             .onDisappear(perform: handleDisappear)
             .onChange(of: section, perform: handleSectionChange)
-            .onChange(of: logSource) { _ in loadLog() }
+            .onChange(of: logSource) { _ in
+                logQuery = ""
+                logLevel = "Todos"
+                loadLog()
+            }
             .onChange(of: logQuery) { _ in loadLog() }
             .onChange(of: logLevel) { _ in loadLog() }
             .onChange(of: model.sites.map { $0.id }) { _ in
-                if let selected = selectedLogSource, selected.id.hasPrefix("site-"),
-                   !sources.contains(where: { $0.id == selected.id }) {
+                if logSource.hasPrefix("site-"),
+                   !sources.contains(where: { $0.id == logSource }) {
                     logSource = ""
                     cancelLogLoad()
                     logText = ""
@@ -512,11 +516,6 @@ struct DoctorMonitorPanel: View {
                     ForEach(sources) { source in Text(source.title).tag(source.id) }
                 }
                 .frame(maxWidth: 250)
-                .onChange(of: logSource) { _ in
-                    logQuery = ""
-                    logLevel = "Todos"
-                    loadLog()
-                }
                 Picker("Nivel", selection: $logLevel) {
                     ForEach(["Todos", "Error", "Warning", "Info", "Debug"], id: \.self) { Text($0) }
                 }.frame(width: 112)
@@ -578,8 +577,9 @@ struct DoctorMonitorPanel: View {
         let level = logLevel
         let url = source.url
         let title = source.title
-        let work = DispatchWorkItem {
-            guard !Thread.current.isCancelled else { return }
+        var work: DispatchWorkItem!
+        work = DispatchWorkItem {
+            guard !work.isCancelled else { return }
             let attributes = try? FileManager.default.attributesOfItem(atPath: url.path)
             let fileSize = (attributes?[.size] as? NSNumber)?.int64Value ?? 0
             guard let handle = try? FileHandle(forReadingFrom: url) else {
@@ -595,7 +595,7 @@ struct DoctorMonitorPanel: View {
             let offset = end > 262144 ? end - 262144 : 0
             try? handle.seek(toOffset: offset)
             let data = (try? handle.read(upToCount: 262144)) ?? nil
-            guard !Thread.current.isCancelled else { return }
+            guard !work.isCancelled else { return }
             let raw = data.map { String(decoding: $0, as: UTF8.self) } ?? ""
             var lines = raw.split(separator: "\n", omittingEmptySubsequences: false)
             if !query.isEmpty { lines = lines.filter { $0.localizedCaseInsensitiveContains(query) } }
