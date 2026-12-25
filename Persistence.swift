@@ -312,13 +312,31 @@ final class PersistenceStore {
         return String(cString: text) == "ok"
     }
 
+    static func storedSchemaVersion(at url: URL) -> Int? {
+        var handle: SQLiteDB?
+        let code = url.path.withCString { sqlite_open($0, &handle, 0x00000001, nil) }
+        guard code == sqliteOK, let handle else { return nil }
+        defer { _ = sqlite_close(handle) }
+        var statement: OpaquePointer?
+        let prepared = "PRAGMA user_version;".withCString { sqlite_prepare(handle, $0, -1, &statement, nil) }
+        guard prepared == sqliteOK, let statement else { return nil }
+        defer { _ = sqlite_finalize(statement) }
+        guard sqlite_step(statement) == sqliteRow, let value = sqlite_column_text(statement, 0) else { return nil }
+        return Int(sqliteText(value))
+    }
+
     func restoreBackup(_ backup: URL, confirmed: Bool) throws {
         guard confirmed else { return }
-        guard try Self.validateDatabase(at: backup) else { throw PersistenceError.invalidBackup }
+        guard try Self.validateDatabase(at: backup),
+              let backupVersion = Self.storedSchemaVersion(at: backup),
+              backupVersion <= schemaVersion else { throw PersistenceError.invalidBackup }
         let safety = dataDir.appendingPathComponent("lynko-pre-restore-\(Int(Date().timeIntervalSince1970)).sqlite")
         if fm.fileExists(atPath: databaseURL.path) { try fm.copyItem(at: databaseURL, to: safety) }
         lock.lock(); defer { lock.unlock() }
+        try execute("PRAGMA wal_checkpoint(TRUNCATE);")
         if let db { _ = sqlite_close(db); self.db = nil }
+        try? fm.removeItem(at: URL(fileURLWithPath: databaseURL.path + "-wal"))
+        try? fm.removeItem(at: URL(fileURLWithPath: databaseURL.path + "-shm"))
         let staged = dataDir.appendingPathComponent(".restore-\(UUID().uuidString).sqlite")
         try fm.copyItem(at: backup, to: staged)
         try fm.replaceItemAt(databaseURL, withItemAt: staged, backupItemName: nil, options: [])
