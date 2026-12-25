@@ -239,7 +239,8 @@ final class Model: ObservableObject {
                 }
                 owner.running = active
                 owner.phpPaths = owner.phpPaths.filter { active.contains($0.key) }
-                owner.phpVersions = owner.phpVersions.filter { active.contains($0.key) }
+                let phpProcessPorts = Set(records.filter { ["healthy","running","degraded","starting","stopping"].contains($0.state) }.map { $0.port })
+                owner.phpVersions = owner.phpVersions.filter { phpProcessPorts.contains($0.key) }
             }
         }
     }
