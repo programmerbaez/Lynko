@@ -330,11 +330,11 @@ final class PersistenceStore {
         guard try Self.validateDatabase(at: backup),
               let backupVersion = Self.storedSchemaVersion(at: backup),
               backupVersion <= schemaVersion else { throw PersistenceError.invalidBackup }
-        let safety = dataDir.appendingPathComponent("lynko-pre-restore-\(Int(Date().timeIntervalSince1970)).sqlite")
-        if fm.fileExists(atPath: databaseURL.path) { try fm.copyItem(at: databaseURL, to: safety) }
         lock.lock(); defer { lock.unlock() }
         try openIfNeeded()
         try execute("PRAGMA wal_checkpoint(TRUNCATE);")
+        let safety = dataDir.appendingPathComponent("lynko-pre-restore-" + String(Int(Date().timeIntervalSince1970)) + "-" + UUID().uuidString + ".sqlite")
+        if fm.fileExists(atPath: databaseURL.path) { try fm.copyItem(at: databaseURL, to: safety) }
         if let db { _ = sqlite_close(db); self.db = nil }
         try? fm.removeItem(at: URL(fileURLWithPath: databaseURL.path + "-wal"))
         try? fm.removeItem(at: URL(fileURLWithPath: databaseURL.path + "-shm"))
