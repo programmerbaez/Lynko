@@ -39,11 +39,11 @@ Se agrega UUID al modelo Codable. Un catálogo antiguo recibe UUID al importarse
 
 ## Keychain y secretos
 
-LynkoKeychain usa Generic Password con servicio dev.baez.Faro y accesibilidad AfterFirstUnlock. La API permite almacenar, leer y eliminar por cuenta. Aún no está conectada al ciclo de vida de servicios: las credenciales históricas siguen en archivos protegidos por umask 077. No se elimina ningún secreto anterior. Los respaldos no incluyen secretos de Keychain.
+LynkoKeychain usa Generic Password con servicio dev.baez.Faro y accesibilidad AfterFirstUnlock. La API permite almacenar, leer y eliminar por cuenta. En el primer inicio copia las credenciales heredadas detectadas (mysql/password, mysql/admin, postgres/password, redis/password y valores *_PASSWORD de laravel.env) al Keychain cuando no existe ya una entrada. Los servicios todavía leen los archivos históricos; la copia no los elimina ni los reemplaza. Se conserva el origen para evitar interrupciones. El diagnóstico informa de esos archivos sin leer ni mostrar su contenido. Los respaldos no incluyen secretos de Keychain.
 
 ## Respaldos
 
-La API actual crea una copia SQLite, fuerza checkpoint WAL y ejecuta PRAGMA integrity_check sobre el archivo temporal. Comprueba espacio libre. Un JSON lateral indica versión y que no incluye secretos de Keychain. La restauración requiere confirmación explícita, valida integridad y conserva una copia previa.
+La API actual crea una copia SQLite, fuerza checkpoint WAL y ejecuta PRAGMA integrity_check sobre el archivo temporal. Comprueba espacio libre y registra metadatos en backup_history. Un JSON lateral indica versión y que no incluye secretos de Keychain. La restauración requiere confirmación explícita, valida integridad y conserva una copia previa. La pantalla Acerca de permite crear un respaldo manual.
 
 Limitación: es un respaldo de SQLite, no un paquete completo de recuperación. No incluye Mail, runtimes, motores de datos, certificados, secretos ni todos los logs. No debe ser el único respaldo de instalación.
 
@@ -60,4 +60,4 @@ El flujo existente verifica URL de GitHub Releases, tamaño, SHA-256, Bundle Ide
 - macOS 12.7.6+; Intel x86_64 y Apple Silicon según artefactos existentes.
 - Bundle Identifier y rutas históricas sin cambios.
 - Build 19, versión 1.2.0.
-- La compilación y pruebas deben ejecutarse en macOS. No se certifica hasta ejecutar bash Compilar.command, cargo test --locked, pruebas de correo y ensayos de migración/restauración con copias aisladas.
+- La compilación y pruebas deben ejecutarse en macOS. No se certifica hasta ejecutar bash Compilar.command, cargo test --locked, bash tests/mail.sh, bash tests/persistence.sh y ensayos de migración/restauración con copias aisladas. Estos runners no se han ejecutado en esta sesión.
