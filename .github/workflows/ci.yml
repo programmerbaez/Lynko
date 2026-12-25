@@ -72,7 +72,9 @@ jobs:
           manifest="dist/Lynko-$version-macOS-$arch.manifest.json"
           test -s "$archive" && test -s "$manifest"
           unzip -tq "$archive"
-          shasum -a 256 -c "$archive.sha256"
+          expected_sha="$(awk '{print $1}' "$archive.sha256")"
+          actual_sha="$(shasum -a 256 "$archive" | awk '{print $1}')"
+          test -n "$expected_sha" && test "$expected_sha" = "$actual_sha"
           /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' dist/Lynko.app/Contents/Info.plist | grep -Fx "$version"
           /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' dist/Lynko.app/Contents/Info.plist | grep -Fx 'dev.baez.Lynko'
           lipo -verify_arch "$arch" dist/Lynko.app/Contents/MacOS/Lynko
