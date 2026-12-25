@@ -252,9 +252,12 @@ struct ServiceHub: View {
 
     private func refresh() {
         tools.refresh()
+        let serviceKinds = self.kinds
+        let processTools = self.tools
+        let smtpHealthy = self.model.smtp.isEmpty
         DispatchQueue.global(qos: .utility).async {
-            let found = kinds.map { ServiceInspector.inspect($0, tools: tools, smtpHealthy: model.smtp.isEmpty) }
-            DispatchQueue.main.async { inspections = found }
+            let found = serviceKinds.map { ServiceInspector.inspect($0, tools: processTools, smtpHealthy: smtpHealthy) }
+            DispatchQueue.main.async { self.inspections = found }
         }
     }
     private func reloadBackups() { backups = DatabaseBackupCatalog.records() }
