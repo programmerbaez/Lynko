@@ -49,6 +49,8 @@ struct PersistenceTests {
         let backupValid = try PersistenceStore.validateDatabase(at: backup)
         precondition(backupValid, "integridad del respaldo")
         precondition(fm.fileExists(atPath: backup.appendingPathExtension("json").path), "metadatos de respaldo")
+        try store.restoreBackup(backup, confirmed: true)
+        try store.open()
 
         let corrupt = dataDir.appendingPathComponent("corrupt.sqlite")
         try Data("not sqlite".utf8).write(to: corrupt)
