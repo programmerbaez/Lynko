@@ -29,7 +29,7 @@ Los nombres de preferencias pueden variar y pueden existir claves adicionales. L
 - WAL, foreign_keys, synchronous FULL y busy timeout.
 - Directorio 0700 y archivo 0600.
 - PRAGMA user_version controla esquema; migración inicial en BEGIN IMMEDIATE/COMMIT con rollback.
-- Tablas: projects, project_preferences, runtimes, services, ports, preferences, operations, mail_metadata, migration_history y backup_history.
+- Tablas: projects, project_preferences, runtimes, services, ports, preferences, operations, mail_metadata (esquema preparado; todavía no se importa el índice del buzón), migration_history y backup_history.
 - Se rechaza una versión de esquema futura.
 - sites.json permanece como espejo compatible; SQLite aún no es la única fuente de verdad.
 
