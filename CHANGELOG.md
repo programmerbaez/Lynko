@@ -1,5 +1,15 @@
 # Registro de cambios
 
+## 1.3.0 — Gestión de entornos y runtimes (P04)
+
+- Inventario de PHP y Node.js con comprobación de ejecución, arquitectura, origen, php.ini y extensiones activas.
+- Clasificación de runtimes Lynko, MacPorts, manuales, sistema, externos, incompatibles y dañados. Instalaciones externas de solo lectura.
+- Perfil PHP/Node por proyecto sin sustituir la preferencia global.
+- Parser versionado de lynko.json schema 1 con validación de rutas públicas y protección contra traversal/enlaces simbólicos.
+- Se conservan los catálogos existentes. No se ejecutan instalaciones npm/Composer al importar proyectos.
+- Validación nativa en macOS Monterey Intel y pruebas integrales pendientes en equipo de destino.
+
+
 ## 1.2.0 — Persistencia y seguridad (en desarrollo)
 
 - Base SQLite local con migraciones transaccionales y esquema versionado para proyectos, preferencias, runtimes, servicios, puertos, operaciones y respaldos.
