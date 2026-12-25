@@ -15,12 +15,12 @@ mkdir -p "$HOME"
 "$bin" services list --json | grep -Fx '{"services":[]}'
 db_dir="$HOME/Library/Application Support/Lynko"
 mkdir -p "$db_dir"
-sqlite3 "$db_dir/lynko.sqlite" '
+sqlite3 "$db_dir/lynko.sqlite" <<'SQL'
 CREATE TABLE projects (id TEXT, root TEXT, name TEXT, port INTEGER, php TEXT, created_at TEXT, updated_at TEXT);
 CREATE TABLE services (id TEXT, kind TEXT, configuration TEXT, updated_at TEXT);
-INSERT INTO projects VALUES ("p1", "/tmp/Proyecto con espacios", "Demo con espacios", 8123, "php", "", "");
-INSERT INTO services VALUES ("s1", "mysql", "{}", "");
-'
+INSERT INTO projects VALUES ('p1', '/tmp/Proyecto con espacios', 'Demo con espacios', 8123, 'php', '', '');
+INSERT INTO services VALUES ('s1', 'mysql', '{}', '');
+SQL
 "$bin" status --json | grep -q '"database_exists":true'
 "$bin" sites list --json | grep -Fq 'Demo con espacios'
 "$bin" sites list --json | grep -Fq '/tmp/Proyecto con espacios'
