@@ -248,7 +248,11 @@ final class PersistenceStore {
         ]
         let data = try JSONSerialization.data(withJSONObject: metadata, options: [.prettyPrinted, .sortedKeys])
         try data.write(to: destination.appendingPathExtension("json"), options: .atomic)
-        _ = target
+        let size = ((try? fm.attributesOfItem(atPath: destination.path)[.size]) as? NSNumber)?.int64Value ?? 0
+        let backupID = UUID().uuidString.lowercased()
+        let created = quote(ISO8601DateFormatter().string(from: Date()))
+        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "unknown"
+        try execute("INSERT INTO backup_history(id,path,created_at,app_version,schema_version,size_bytes,verified) VALUES(\(quote(backupID)),\(quote(target)),\(created),\(quote(version)),\(schemaVersion),\(size),1);")
         record(level: "info", component: "backup", operation: "create", message: "Respaldo SQLite verificado; no incluye secretos del Keychain.")
         return destination
     }
