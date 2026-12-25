@@ -131,7 +131,6 @@ enum ServiceInspector {
             (kind == .caddy ? ["version"] : ["--version"])))
         let version = path.isEmpty ? "No detectado" : run(path, versionArgs)
         let arch = path.isEmpty ? "—" : run("/usr/bin/file", ["-b", path])
-        let process = key.isEmpty ? nil : tools.tasks[key]
         let state = key.isEmpty ? (kind == .smtp ? (smtpHealthy ? "healthy" : "degraded") : "gestionado por proyecto") : tools.state(key)
         return ServiceInspection(kind: kind, version: version, executable: path,
             architecture: arch, installation: path.hasPrefix("/opt/local/") ? "MacPorts" : (path.isEmpty ? "No detectada" : "Manual / sistema"),
@@ -216,6 +215,7 @@ struct ServiceHub: View {
     @State private var inspections: [ServiceInspection] = []
     @State private var backups: [DatabaseBackupRecord] = []
     @State private var selectedProject = ""
+    @State private var profile = ProjectDatabaseProfile()
     @State private var notice = ""
     @State private var selectedBackup: DatabaseBackupRecord?
     private let kinds: [ManagedServiceKind] = [.mysql, .postgres, .redis, .caddy, .smtp, .php, .node, .queue, .scheduler, .debugger, .tunnel]
@@ -273,7 +273,7 @@ struct ServiceHub: View {
             Text("Arquitectura: " + item.architecture).font(DS.TypeStyle.meta).foregroundColor(.secondary).lineLimit(2)
             Text("Instalación: " + item.installation + (item.executable.isEmpty ? "" : " · " + item.executable))
                 .font(DS.TypeStyle.meta).foregroundColor(.secondary).textSelection(.enabled)
-            if let port = item.kind.port { Text("127.0.0.1:\(port)").font(DS.TypeStyle.meta).monospaced() }
+            if let port = item.kind.port { Text("127.0.0.1:\(port)").font(.system(size: 11, design: .monospaced)) }
             if let path = item.dataPath { Text("Datos: " + path).font(DS.TypeStyle.meta).foregroundColor(.secondary).textSelection(.enabled) }
             if let uptime = item.uptime { Text("Activo: \(Int(uptime)) s").font(DS.TypeStyle.meta).foregroundColor(.secondary) }
             if let error = item.lastError { Text("Último error: " + error).font(DS.TypeStyle.meta).foregroundColor(.orange) }
@@ -295,7 +295,7 @@ struct ServiceHub: View {
     }
 
     private func start(_ kind: ManagedServiceKind, _ key: String) {
-        guard let executable = ServiceInspector.find(kind.executableNames) else {
+        guard ServiceInspector.find(kind.executableNames) != nil else {
             notice = kind.title + " no está instalado o no se detectó en las rutas admitidas."
             return
         }
