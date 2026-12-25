@@ -572,6 +572,8 @@ struct DoctorMonitorPanel: View {
         let level = logLevel
         let url = source.url
         let title = source.title
+        logText = ""
+        logFileInfo = title + " · Leyendo…"
         var work: DispatchWorkItem!
         work = DispatchWorkItem {
             guard !work.isCancelled else { return }
@@ -582,6 +584,7 @@ struct DoctorMonitorPanel: View {
                     guard self.logRequestID == requestID else { return }
                     self.logText = ""
                     self.logFileInfo = title + " · Registro no creado todavía"
+                    self.logReadWorkItem = nil
                 }
                 return
             }
