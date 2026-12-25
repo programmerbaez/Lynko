@@ -1,5 +1,17 @@
 # Registro de cambios
 
+## 1.5.0 — Lynko Doctor, Monitor y herramientas profesionales (P06)
+
+- Se agrega Lynko Doctor con comprobaciones locales de macOS, arquitectura, espacio, Application Support, herramientas Apple, Swift, Rust/Cargo, MacPorts, Homebrew opcional, PHP, Node.js, npm, Composer, extensiones PHP, certificados, hosts, servicios, almacenamiento y proyectos.
+- Diagnóstico de proyecto Laravel: ruta, artisan, .env sin exponer su contenido, APP_KEY por presencia, public, storage, bootstrap/cache, dependencias y puerto local.
+- Resultados con estado, severidad, evidencia, causa probable y solución sugerida.
+- Monitor con CPU, memoria y tiempo transcurrido por PID supervisado; se deduplican PID compartidos entre supervisores y se omiten procesos que ya no existen.
+- Visor unificado de registros con límite de lectura de 256 KiB por archivo, búsqueda, filtros por origen y nivel, seguimiento pausado/reanudado y exportación local con redacción de valores sensibles.
+- Informe de diagnóstico local bajo demanda, sin envío remoto y con rutas de proyectos omitidas por privacidad.
+- Las comprobaciones no ejecutan migraciones, instalaciones ni comandos destructivos. La única reparación incluida recrea la carpeta temporal propia de Lynko tras confirmación y registra la operación.
+- Build 23, versión 1.5.0, compatible con objetivo macOS 12.7.6 Intel y Apple Silicon.
+- Alcance aún pendiente: diagnóstico autenticado de motores/HTTP, estado real de migraciones y scheduler/colas, detección y gestión profunda de Xdebug/DBGp, reparación adicional, filtros y paginación avanzada, mejoras específicas del visor de correo y Dumps, y auditoría integral de accesibilidad.
+
 ## 1.4.0 — Administración de servicios y bases de datos (P05)
 
 - Panel central de inventario y diagnóstico de servicios existentes, reutilizando Tools como único supervisor de procesos.
