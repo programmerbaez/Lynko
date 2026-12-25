@@ -27,7 +27,7 @@ enum PersistenceError: Error, LocalizedError {
     var errorDescription: String? {
         switch self {
         case .sqlite(let message): return "SQLite: " + message
-        case .incompatible(let version): return "La base pertenece a una versión futura del esquema (\\(version))."
+        case .incompatible(let version): return "La base pertenece a una versión futura del esquema (\(version))."
         case .invalidBackup: return "El respaldo no contiene una base Lynko íntegra."
         case .insufficientSpace: return "No hay espacio suficiente para completar el respaldo."
         }
@@ -52,7 +52,7 @@ final class PersistenceStore {
         var handle: SQLiteDB?
         let result = databaseURL.path.withCString { sqlite_open($0, &handle, 0x00000002 | 0x00000004, nil) }
         guard result == sqliteOK, let handle else {
-            throw PersistenceError.sqlite("No se pudo abrir la base de datos (código \\(result)).")
+            throw PersistenceError.sqlite("No se pudo abrir la base de datos (código \(result)).")
         }
         db = handle
         _ = sqlite_busy_timeout(handle, 5000)
