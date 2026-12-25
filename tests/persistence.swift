@@ -2,6 +2,8 @@ import Foundation
 
 let fm = FileManager.default
 let dataDir = fm.temporaryDirectory.appendingPathComponent("lynko-persistence-test-\(UUID().uuidString)", isDirectory: true)
+let inbox = dataDir.appendingPathComponent("Mail")
+let settings = dataDir.appendingPathComponent("sites.json")
 
 struct Site: Codable {
     let projectID: String
