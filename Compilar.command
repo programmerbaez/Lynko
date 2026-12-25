@@ -22,6 +22,7 @@ export CARGO_TARGET_DIR="$PWD/target"
 cargo test --locked
 bash tests/manifest-validation.sh
 bash tests/database-backup.sh
+bash tests/doctor-safety.sh
 cargo build --release --locked --target "$target"
 lib="$CARGO_TARGET_DIR/$target/release/liblynko.a"
 test -s "$lib"
