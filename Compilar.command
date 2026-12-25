@@ -20,6 +20,8 @@ esac
 command -v cargo >/dev/null || { echo "Instala Rust con Cargo desde https://rustup.rs"; exit 1; }
 export CARGO_TARGET_DIR="$PWD/target"
 cargo test --locked
+bash tests/manifest-validation.sh
+bash tests/database-backup.sh
 cargo build --release --locked --target "$target"
 lib="$CARGO_TARGET_DIR/$target/release/liblynko.a"
 test -s "$lib"
