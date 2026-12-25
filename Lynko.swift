@@ -180,14 +180,18 @@ final class Model: ObservableObject {
                 owner.refreshInFlight = false
                 owner.processes = records
                 owner.smtp = mailHealthy ? "" : "SMTP no disponible en 127.0.0.1:1025"
-                let active = Set(records.filter { $0.state == "healthy" || $0.state == "running" }.map { $0.port })
+                // Un proceso degradado sigue vivo: no se debe cerrar su túnel ni presentarlo como detenido.
+                let active = Set(records.filter { ["healthy", "running", "degraded"].contains($0.state) }.map { $0.port })
                 owner.starting.formUnion(records.filter { $0.state == "starting" || $0.state == "stopping" }.map { $0.port })
                 for site in owner.sites {
-                    if let record = records.first(where: { $0.port == site.port }),
-                       record.state == "failed" || record.state == "degraded" {
-                        let reason = record.lastError ?? (record.state == "degraded" ? "El proceso existe, pero el servicio no responde." : "El proceso terminó.")
-                        owner.startupFailures[site.id] = reason
-                        if record.state == "failed" { owner.phpPaths.removeValue(forKey:site.port) }
+                    if let record = records.first(where: { $0.port == site.port }) {
+                        if record.state == "failed" || record.state == "degraded" {
+                            let reason = record.lastError ?? (record.state == "degraded" ? "El proceso sigue activo, pero la aplicación no supera la comprobación HTTP." : "El proceso terminó.")
+                            owner.startupFailures[site.id] = reason
+                            if record.state == "failed" { owner.phpPaths.removeValue(forKey:site.port) }
+                        } else if record.state == "healthy" || record.state == "running" {
+                            owner.startupFailures.removeValue(forKey:site.id)
+                        }
                     }
                     if !active.contains(site.port), owner.running.contains(site.port) {
                         Tools.shared.stop("tunnel-\(site.port)")
