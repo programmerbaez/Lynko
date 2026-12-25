@@ -3,7 +3,7 @@
 set -euo pipefail
 umask 077
 export PATH=/opt/local/bin:/opt/local/sbin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin
-base="$HOME/Library/Application Support/Lynko"
+base="${LYNKO_DATA_DIR:-$HOME/Library/Application Support/Lynko}"
 action="${1:-}"
 engine="${2:-}"
 database="${3:-}"
@@ -30,13 +30,13 @@ secret_file="$out/.$name.credentials"
 cleanup() { /bin/rm -f "$secret_file" "$tmp"; }
 trap cleanup EXIT INT TERM
 if [[ "$engine" == "mysql" ]]; then
-  bin=/opt/local/lib/mysql8/bin
+  bin="${LYNKO_MYSQL_BIN:-/opt/local/lib/mysql8/bin}"
   [[ -x "$bin/mysqldump" ]] || { echo "No se encontró mysqldump de MySQL 8."; exit 69; }
   printf '[client]\nuser=%s\npassword=%s\nhost=127.0.0.1\nport=13306\nprotocol=tcp\n' "$user" "$password" > "$secret_file"
   chmod 600 "$secret_file"
   "$bin/mysqldump" --defaults-extra-file="$secret_file" --single-transaction --quick --skip-lock-tables --no-tablespaces "$database" > "$tmp"
 else
-  bin=/opt/local/lib/postgresql16/bin
+  bin="${LYNKO_POSTGRES_BIN:-/opt/local/lib/postgresql16/bin}"
   [[ -x "$bin/pg_dump" ]] || { echo "No se encontró pg_dump de PostgreSQL 16."; exit 69; }
   printf '127.0.0.1:15432:%s:%s:%s\n' "$database" "$user" "$password" > "$secret_file"
   chmod 600 "$secret_file"
