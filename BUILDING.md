@@ -18,13 +18,24 @@ El script construye Rust y Swift para la arquitectura nativa detectada. Intel us
 
 ## Validaciones locales
 ```sh
-cargo fmt --all -- --check
+rustfmt --edition 2021 --check build.rs src/bin/lynko.rs
 cargo clippy --locked --all-targets -- -D warnings
 cargo test --locked
 perl tests/updates.pl
 perl tests/php-resolver.pl
 bash tests/build-script.sh
 ```
+
+## CLI
+
+El ejecutable se incluye en `Lynko.app/Contents/MacOS/lynko`. Para invocarlo como `lynko`, crea un enlace simbólico en un directorio de tu PATH:
+
+```sh
+mkdir -p "$HOME/.local/bin"
+ln -sf "/Applications/Lynko.app/Contents/MacOS/lynko" "$HOME/.local/bin/lynko"
+```
+
+Comprueba que `$HOME/.local/bin` esté incluido en `PATH`. La CLI 1.6.0 es de solo lectura; start/stop y logs por proyecto siguen en la interfaz.
 
 ## Monterey
 GitHub Actions usa un runner macOS moderno. Eso no prueba el comportamiento en Monterey 12.7.6. Antes de una publicación Intel se debe compilar y probar en un Mac Intel real con Monterey: build limpio, inicio, persistencia, FFI, servicios, firma local, ZIP, actualización y reversión. Registrar versiones de Xcode/SDK/Swift/Rust y arquitectura.

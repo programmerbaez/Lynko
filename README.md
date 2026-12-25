@@ -157,3 +157,8 @@ En Correo elige un sitio registrado para filtrar la bandeja. Lynko captura los m
 La versión 1.6.0 incorpora un CLI inicial de solo lectura. Ejecuta `lynko help`, `lynko doctor`, `lynko status`, `lynko sites list`, `lynko services list` o `lynko php list`. La CLI se incluye en `Lynko.app/Contents/MacOS/lynko`. Los comandos start/stop y la consulta de logs por proyecto siguen reservados a la interfaz hasta compartir de forma segura la capa de control y el índice de registros.
 
 Consulta [BUILDING.md](BUILDING.md), [ARCHITECTURE.md](ARCHITECTURE.md), [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md) y [RELEASE.md](RELEASE.md). GitHub Actions valida Rust, Shell, Perl y compila el bundle en macOS moderno. Esta CI no certifica macOS Monterey ni el hardware Intel; la publicación Intel requiere validación en un Mac Intel real con Monterey 12.7.6.
+
+
+## Licencia del proyecto
+
+El repositorio no contiene actualmente un archivo LICENSE. La licencia de distribución todavía debe ser elegida y autorizada expresamente por el propietario; no se debe asumir MIT ni presentar el proyecto como open source hasta que esa decisión quede documentada.
