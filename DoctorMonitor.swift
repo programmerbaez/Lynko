@@ -164,6 +164,12 @@ enum LynkoDoctorEngine {
     }
 }
 
+private struct LynkoLogSource: Identifiable {
+    let id: String
+    let title: String
+    let url: URL
+}
+
 struct LynkoProcessMetric: Identifiable {
     let id: String
     let name: String
@@ -204,30 +210,55 @@ struct DoctorMonitorPanel: View {
     @State private var lastRun: Date?
     @State private var metrics = [LynkoProcessMetric]()
     @State private var logQuery = ""
-    @State private var logSource = "Todos"
+    @State private var logSource = ""
     @State private var logText = ""
+    @State private var logFileInfo = ""
+    @State private var logReadWorkItem: DispatchWorkItem?
+    @State private var logRequestID = UUID()
     @State private var follow = true
     @State private var timer: Timer?
-    private var sources: [String] { ["Todos", "SMTP", "MySQL", "PostgreSQL", "Redis", "HTTPS"] + model.sites.map { $0.name } }
     @State private var logLevel = "Todos"
+    private var sources: [LynkoLogSource] {
+        let serviceSources = [
+            ("mysql", "MySQL"), ("postgres", "PostgreSQL"), ("redis", "Redis"),
+            ("https", "HTTPS"), ("smtp", "SMTP"), ("db-backup", "Respaldos")
+        ].map { key, title in
+            LynkoLogSource(id: "tool-" + key, title: title, url: tools.log(key))
+        }
+        let projectSources = model.sites.map {
+            LynkoLogSource(id: "site-" + $0.id, title: $0.name, url: URL(fileURLWithPath: $0.log))
+        }
+        return serviceSources + projectSources
+    }
+    private var selectedLogSource: LynkoLogSource? {
+        sources.first { $0.id == logSource }
+    }
     private var allFindings: [DoctorFinding] {
         if selectedProject == "Sistema" || selectedProject.isEmpty { return findings }
         guard let site = model.sites.first(where: { $0.id == selectedProject }) else { return findings }
         return findings + LynkoDoctorEngine.project(site)
-    }
-    private var logs: [(String, URL)] {
-        let toolLogs = ["mysql","postgres","redis","https","smtp","db-backup"].map { ($0, tools.log($0)) }
-        let projectLogs = model.sites.map { ($0.name, URL(fileURLWithPath: $0.log)) }
-        return toolLogs + projectLogs
     }
     var body: some View {
         rootPanel
             .onAppear(perform: handleAppear)
             .onDisappear(perform: handleDisappear)
             .onChange(of: section, perform: handleSectionChange)
-            .onChange(of: logSource) { _ in loadLog() }
+            .onChange(of: logSource) { _ in
+                logQuery = ""
+                logLevel = "Todos"
+                loadLog()
+            }
             .onChange(of: logQuery) { _ in loadLog() }
             .onChange(of: logLevel) { _ in loadLog() }
+            .onChange(of: model.sites.map { $0.id }) { _ in
+                if logSource.hasPrefix("site-"),
+                   !sources.contains(where: { $0.id == logSource }) {
+                    logSource = ""
+                    cancelLogLoad()
+                    logText = ""
+                    logFileInfo = ""
+                }
+            }
     }
 
     private var rootPanel: some View {
@@ -260,25 +291,36 @@ struct DoctorMonitorPanel: View {
     private func handleAppear() {
         runDoctor()
         refreshMetrics()
-        loadLog()
+        // Los registros se cargan únicamente después de elegir un origen.
     }
 
     private func handleDisappear() {
         timer?.invalidate()
         timer = nil
+        cancelLogLoad()
+    }
+
+    private func cancelLogLoad() {
+        logRequestID = UUID()
+        logReadWorkItem?.cancel()
+        logReadWorkItem = nil
     }
 
     private func handleSectionChange(_ value: String) {
         timer?.invalidate()
         if value == "Monitor" { refreshMetrics() }
-        if value == "Registros" { loadLog() }
+        if value == "Registros" {
+            if !logSource.isEmpty { loadLog() }
+        } else {
+            cancelLogLoad()
+        }
         guard value == "Monitor" || value == "Registros" else { return }
         let interval: TimeInterval = NSApp.isActive ? 5 : 30
         timer = Timer.scheduledTimer(withTimeInterval: interval, repeats: true) { _ in
             DispatchQueue.main.async {
                 if section == "Monitor" {
                     refreshMetrics()
-                } else if section == "Registros" && follow {
+                } else if section == "Registros" && follow && !logSource.isEmpty {
                     loadLog()
                 }
             }
@@ -448,25 +490,48 @@ struct DoctorMonitorPanel: View {
         }.panel()
     }
     private var logsView: some View {
-        VStack(alignment: .leading, spacing: DS.Space.m) {
-            HStack {
-                Text("Registros unificados").font(DS.TypeStyle.section)
-                Spacer()
-                Toggle("Seguir", isOn: $follow).toggleStyle(.switch).labelsHidden().help("Seguir registros automáticamente")
+        VStack(alignment: .leading, spacing: DS.Space.s) {
+            HStack(spacing: DS.Space.s) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Registros").font(DS.TypeStyle.section)
+                    Text(logFileInfo.isEmpty ? "Elige un proyecto o servicio para consultar su salida." : logFileInfo)
+                        .font(DS.TypeStyle.meta).foregroundColor(.secondary).lineLimit(1)
+                }
+                Spacer(minLength: 4)
+                Toggle("Seguir", isOn: $follow).toggleStyle(.switch).labelsHidden()
+                    .help("Actualizar automáticamente el registro seleccionado")
+                Button { loadLog() } label: { Image(systemName: "arrow.clockwise") }
+                    .help("Actualizar registro").disabled(logSource.isEmpty)
                 Button("Copiar") { copyText(redacted(logText)); tools.status = "Registro copiado sin valores sensibles" }.disabled(logText.isEmpty)
                 Button("Exportar") { exportLog() }.disabled(logText.isEmpty)
             }
-            HStack {
-                Picker("Origen", selection: $logSource) { ForEach(sources, id: \.self) { Text($0) } }.frame(width: 160)
-                Picker("Nivel", selection: $logLevel) { ForEach(["Todos", "Error", "Warning", "Info", "Debug"], id: \.self) { Text($0) } }.frame(width: 130)
-                TextField("Buscar texto", text: $logQuery)
+            HStack(spacing: DS.Space.s) {
+                Picker("Proyecto o servicio", selection: $logSource) {
+                    Text("Seleccionar origen…").tag("")
+                    ForEach(sources) { source in Text(source.title).tag(source.id) }
+                }
+                .frame(maxWidth: 250)
+                Picker("Nivel", selection: $logLevel) {
+                    ForEach(["Todos", "Error", "Warning", "Info", "Debug"], id: \.self) { Text($0) }
+                }.frame(width: 112)
+                TextField("Filtrar texto", text: $logQuery)
+                    .textFieldStyle(.roundedBorder)
+                    .disabled(logSource.isEmpty)
             }
             ScrollView {
-                Text(logText.isEmpty ? "No hay salida disponible." : logText)
-                    .font(DS.TypeStyle.mono).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading).padding(DS.Space.s)
-            }.frame(minHeight: 280).background(DS.inset).cornerRadius(DS.Radius.s)
-            Text("Lectura limitada a los últimos 256 KiB por archivo. No se cargan registros completos.").font(DS.TypeStyle.meta).foregroundColor(.secondary)
-        }.panel()
+                Text(logText.isEmpty ? (logSource.isEmpty ? "Selecciona un origen. No se leerán registros hasta que elijas un proyecto o servicio." : "No hay salida disponible para este origen.") : logText)
+                    .font(DS.TypeStyle.mono).textSelection(.enabled)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(DS.Space.s)
+            }
+            .frame(minHeight: 260, maxHeight: 360)
+            .background(DS.inset).cornerRadius(DS.Radius.s)
+            Text("Se consulta únicamente el origen seleccionado y como máximo sus últimos 256 KiB. La lectura se ejecuta en segundo plano.")
+                .font(DS.TypeStyle.meta).foregroundColor(.secondary)
+        }
+        .padding(DS.Space.m)
+        .background(DS.inset.opacity(0.35))
+        .cornerRadius(DS.Radius.m)
     }
     private func summary(_ title: String, _ count: Int, _ color: Color) -> some View {
         VStack(alignment: .leading, spacing: 2) { Text(String(count)).font(DS.TypeStyle.count); Text(title).font(DS.TypeStyle.meta).foregroundColor(.secondary) }
@@ -494,24 +559,59 @@ struct DoctorMonitorPanel: View {
         }
     }
     private func loadLog() {
-        let selected = logs.filter { logSource == "Todos" || $0.0.localizedCaseInsensitiveContains(logSource) }
-        let chunks = selected.compactMap { name, url -> String? in
-            guard let handle = try? FileHandle(forReadingFrom: url) else { return nil }
+        guard section == "Registros" else { return }
+        guard let source = selectedLogSource else {
+            cancelLogLoad()
+            logText = ""
+            logFileInfo = ""
+            return
+        }
+        cancelLogLoad()
+        let requestID = logRequestID
+        let query = logQuery
+        let level = logLevel
+        let url = source.url
+        let title = source.title
+        logText = ""
+        logFileInfo = title + " · Leyendo…"
+        var work: DispatchWorkItem!
+        work = DispatchWorkItem {
+            guard !work.isCancelled else { return }
+            let attributes = try? FileManager.default.attributesOfItem(atPath: url.path)
+            let fileSize = (attributes?[.size] as? NSNumber)?.int64Value ?? 0
+            guard let handle = try? FileHandle(forReadingFrom: url) else {
+                DispatchQueue.main.async {
+                    guard self.logRequestID == requestID else { return }
+                    self.logText = ""
+                    self.logFileInfo = title + " · Registro no creado todavía"
+                    self.logReadWorkItem = nil
+                }
+                return
+            }
             defer { try? handle.close() }
-            let size = (try? handle.seekToEnd()) ?? 0
-            try? handle.seek(toOffset: size > 262144 ? size - 262144 : 0)
+            let end = (try? handle.seekToEnd()) ?? 0
+            let offset = end > 262144 ? end - 262144 : 0
+            try? handle.seek(toOffset: offset)
             let data = (try? handle.read(upToCount: 262144)) ?? nil
-            let text = data.map { String(decoding: $0, as: UTF8.self) } ?? ""
-            return text.isEmpty ? nil : "── \(name) ──\n" + text
+            guard !work.isCancelled else { return }
+            let raw = data.map { String(decoding: $0, as: UTF8.self) } ?? ""
+            var lines = raw.split(separator: "\n", omittingEmptySubsequences: false)
+            if !query.isEmpty { lines = lines.filter { $0.localizedCaseInsensitiveContains(query) } }
+            if level != "Todos" {
+                let token = level == "Warning" ? "warn" : level.lowercased()
+                lines = lines.filter { $0.localizedCaseInsensitiveContains(token) }
+            }
+            let value = String(lines.joined(separator: "\n").suffix(262144))
+            let sizeText = ByteCountFormatter.string(fromByteCount: fileSize, countStyle: .file)
+            DispatchQueue.main.async {
+                guard self.logRequestID == requestID else { return }
+                self.logText = value
+                self.logFileInfo = title + " · " + sizeText + " · últimas líneas"
+                self.logReadWorkItem = nil
+            }
         }
-        let value = chunks.joined(separator: "\n")
-        var lines = value.split(separator: "\n", omittingEmptySubsequences: false)
-        if !logQuery.isEmpty { lines = lines.filter { $0.localizedCaseInsensitiveContains(logQuery) } }
-        if logLevel != "Todos" {
-            let token = logLevel == "Warning" ? "warn" : logLevel.lowercased()
-            lines = lines.filter { $0.localizedCaseInsensitiveContains(token) }
-        }
-        logText = String(lines.joined(separator: "\n").suffix(262144))
+        logReadWorkItem = work
+        DispatchQueue.global(qos: .utility).async(execute: work)
     }
     private func exportReport() {
         let panel = NSSavePanel(); panel.nameFieldStringValue = "Lynko-Diagnostico-\(Int(Date().timeIntervalSince1970)).txt"

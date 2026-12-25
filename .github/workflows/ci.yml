@@ -38,12 +38,16 @@ jobs:
       - name: Shell syntax and static checks
         run: |
           find . -type f -name '*.sh' -print0 | xargs -0 -r -n1 bash -n
-          bash -n Compilar.command Empaquetar.command Diagnostico.command
+          bash -n Compilar.command Empaquetar.command Diagnostico.command tests/package-layout.sh
+          bash tests/package-layout.sh
+          bash tests/doctor-monitor-logs.sh
+          bash tests/update-guard.sh
           find . -type f \( -name '*.sh' -o -name '*.command' \) -print0 | xargs -0 -r shellcheck -x -S error
       - name: Perl syntax and tests
         run: |
           find Resources tests -type f -name '*.pl' -print0 | xargs -0 -r -n1 perl -c
           perl tests/updates.pl
+          perl tests/php-resolver.pl
       - name: Repository hygiene
         run: |
           ! git ls-files | grep -E '(^|/)(\.DS_Store|Compilacion\.log|Diagnostico\.txt|target/|dist/)'
@@ -68,7 +72,9 @@ jobs:
           manifest="dist/Lynko-$version-macOS-$arch.manifest.json"
           test -s "$archive" && test -s "$manifest"
           unzip -tq "$archive"
-          shasum -a 256 -c "$archive.sha256"
+          expected_sha="$(awk '{print $1}' "$archive.sha256")"
+          actual_sha="$(shasum -a 256 "$archive" | awk '{print $1}')"
+          test -n "$expected_sha" && test "$expected_sha" = "$actual_sha"
           /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' dist/Lynko.app/Contents/Info.plist | grep -Fx "$version"
           /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' dist/Lynko.app/Contents/Info.plist | grep -Fx 'dev.baez.Lynko'
           lipo -verify_arch "$arch" dist/Lynko.app/Contents/MacOS/Lynko

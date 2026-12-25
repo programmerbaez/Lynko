@@ -13,7 +13,11 @@ work="$(mktemp -d "$PWD/.package.XXXXXXXX")"
 trap 'rm -rf "$work"' EXIT
 codesign --verify --deep --strict Lynko.app
 lipo Lynko.app/Contents/MacOS/Lynko -verify_arch "$arch"
-lipo Lynko.app/Contents/MacOS/lynko -verify_arch "$arch"
+lipo Lynko.app/Contents/Resources/cli/lynko -verify_arch "$arch"
+[[ -x Lynko.app/Contents/MacOS/Lynko && -x Lynko.app/Contents/Resources/cli/lynko ]] || { echo "ERROR: faltan los ejecutables GUI o CLI."; exit 1; }
+if cmp -s Lynko.app/Contents/MacOS/Lynko Lynko.app/Contents/Resources/cli/lynko; then echo "ERROR: GUI y CLI no son ejecutables independientes."; exit 1; fi
+[[ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' Lynko.app/Contents/Info.plist)" == Lynko ]] || { echo "ERROR: CFBundleExecutable no identifica la GUI."; exit 1; }
+[[ "$("Lynko.app/Contents/Resources/cli/lynko" --version)" == "lynko $version" ]] || { echo "ERROR: la CLI empaquetada no responde con la versión esperada."; exit 1; }
 /usr/bin/zip -qry "$work/$name" Lynko.app
 unzip -tq "$work/$name"
 mv "$work/$name" "$name"

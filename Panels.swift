@@ -216,19 +216,49 @@ struct ExtraPanels: View {
         }
     }
     var integrations:some View {
-        VStack(alignment:.leading,spacing:DS.Space.m) {
-            Button("Diagnóstico del entorno") { tools.script("diagnostico","diagnostics.sh",[php]) }
-            Button("Abrir datos de Lynko") { NSWorkspace.shared.open(dataDir) }
-            ForEach(model.sites) { s in
-                Text(s.name).font(DS.TypeStyle.section)
-                HStack {
-                    ForEach(["Visual Studio Code","Terminal","PhpStorm"],id:\.self) { app in
-                        Button(app) { tools.start("open","/usr/bin/open",["-a",app,s.root]) }
-                    }
-                    Button("Rutas") { model.artisan(s,"route:list") }
-                }
-                Button("Limpiar configuración Laravel") { model.artisan(s,"config:clear") }
+        VStack(alignment:.leading,spacing:DS.Space.s) {
+            HStack(spacing:DS.Space.s) {
+                Button { tools.script("diagnostico","diagnostics.sh",[php]) } label: {
+                    Label("Diagnóstico",systemImage:"stethoscope")
+                }.buttonStyle(LynkoButton(.primary))
+                Button { NSWorkspace.shared.open(dataDir) } label: {
+                    Label("Datos de Lynko",systemImage:"folder")
+                }.buttonStyle(LynkoButton())
+                Spacer(minLength:0)
+                Text("\(model.sites.count) proyectos").font(DS.TypeStyle.meta).foregroundColor(.secondary)
             }
+            if model.sites.isEmpty {
+                Label("Agrega un proyecto Laravel para habilitar sus integraciones.",systemImage:"info.circle")
+                    .font(DS.TypeStyle.meta).foregroundColor(.secondary).padding(.vertical,DS.Space.s)
+            }
+            ForEach(model.sites) { s in
+                Divider()
+                HStack(spacing:DS.Space.s) {
+                    Image(systemName:"folder.fill").foregroundColor(DS.accent).frame(width:20)
+                    VStack(alignment:.leading,spacing:2) {
+                        Text(s.name).fontWeight(.medium).lineLimit(1)
+                        Text(s.root).font(DS.TypeStyle.meta).foregroundColor(.secondary)
+                            .lineLimit(1).truncationMode(.middle).help(s.root)
+                    }
+                    Spacer(minLength:DS.Space.s)
+                    Menu {
+                        Button("Visual Studio Code") { tools.start("open","/usr/bin/open",["-a","Visual Studio Code",s.root]) }
+                        Button("Terminal") { tools.start("open","/usr/bin/open",["-a","Terminal",s.root]) }
+                        Button("PhpStorm") { tools.start("open","/usr/bin/open",["-a","PhpStorm",s.root]) }
+                    } label: {
+                        Label("Abrir",systemImage:"arrow.up.right.square")
+                    }.fixedSize()
+                    Button { model.artisan(s,"route:list") } label: {
+                        Image(systemName:"point.3.connected.trianglepath.dotted")
+                    }.buttonStyle(LynkoButton(.icon)).help("Listar rutas de " + s.name)
+                    Button { model.artisan(s,"config:clear") } label: {
+                        Image(systemName:"arrow.clockwise")
+                    }.buttonStyle(LynkoButton(.icon)).help("Limpiar configuración Laravel de " + s.name)
+                }
+                .padding(.vertical,DS.Space.xs)
+            }
+            Text("Las acciones se ejecutan por proyecto y utilizan los permisos del usuario.")
+                .font(DS.TypeStyle.meta).foregroundColor(.secondary)
         }
     }
     var shortcuts:some View {
