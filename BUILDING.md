@@ -28,11 +28,11 @@ bash tests/build-script.sh
 
 ## CLI
 
-El ejecutable se incluye en `Lynko.app/Contents/MacOS/lynko`. Para invocarlo como `lynko`, crea un enlace simbólico en un directorio de tu PATH:
+El ejecutable se incluye en `Lynko.app/Contents/Resources/cli/lynko`. Para invocarlo como `lynko`, crea un enlace simbólico en un directorio de tu PATH:
 
 ```sh
 mkdir -p "$HOME/.local/bin"
-ln -sf "/Applications/Lynko.app/Contents/MacOS/lynko" "$HOME/.local/bin/lynko"
+ln -sf "/Applications/Lynko.app/Contents/Resources/cli/lynko" "$HOME/.local/bin/lynko"
 ```
 
 Comprueba que `$HOME/.local/bin` esté incluido en `PATH`. La CLI 1.6.0 es de solo lectura; start/stop y logs por proyecto siguen en la interfaz.
