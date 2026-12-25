@@ -333,6 +333,7 @@ final class PersistenceStore {
         let safety = dataDir.appendingPathComponent("lynko-pre-restore-\(Int(Date().timeIntervalSince1970)).sqlite")
         if fm.fileExists(atPath: databaseURL.path) { try fm.copyItem(at: databaseURL, to: safety) }
         lock.lock(); defer { lock.unlock() }
+        try openIfNeeded()
         try execute("PRAGMA wal_checkpoint(TRUNCATE);")
         if let db { _ = sqlite_close(db); self.db = nil }
         try? fm.removeItem(at: URL(fileURLWithPath: databaseURL.path + "-wal"))
