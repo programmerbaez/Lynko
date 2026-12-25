@@ -255,7 +255,6 @@ final class Model: ObservableObject {
                     self.processes.removeAll { $0.port == port }
                     self.running.remove(port)
                     self.phpPaths.removeValue(forKey:port)
-        phpVersions.removeValue(forKey:port)
                     self.phpVersions.removeValue(forKey:port)
                 }
                 self.refresh()
