@@ -1,3 +1,35 @@
+# Lynko 1.1.0
+
+Motor de procesos y servicios con supervisión explícita, control de ciclo de vida y comprobaciones de disponibilidad.
+
+## Novedades
+
+- Se incorpora un Process Manager en Rust para sitios PHP y trabajadores de cola Laravel. Mantiene identidad interna, propietario, ejecutable, PID asociado a un Child supervisado, puerto, grupo propio, inicio, uptime, código de salida, estado y último error.
+- Se expone un snapshot JSON por FFI para que SwiftUI consuma el estado observado en vez de inferirlo únicamente desde PID o memoria local.
+- Los estados incluyen starting, running, healthy, degraded, stopping, failed y stopped; las transiciones se validan y los procesos fallidos no se reinician automáticamente.
+- PHP no se considera listo hasta responder a una petición HTTP local. Las colas se consideran activas solo mientras el proceso supervisado permanezca vivo.
+- Los procesos Rust se inician en su propio grupo. La detención envía SIGTERM, espera un plazo acotado y solo escala a SIGKILL si el grupo sigue siendo verificable como propio. Las colas Laravel reciben hasta 30 segundos para terminar el trabajo en curso.
+- Las llamadas de inicio, detención y cierre del motor se ejecutan fuera del hilo principal. Command+Q y el actualizador esperan el cierre del motor antes de continuar, con un límite global.
+- El supervisor Swift registra PID, inicio, salida y error de los procesos auxiliares. Incorpora detención escalonada, comprobaciones de MySQL, PostgreSQL, Redis y Caddy, y reinicio manual sin crear una segunda instancia.
+- SMTP conserva su listener con cierre ordenado y comprobación de saludo. El listener DBGp ahora acepta cancelación explícita.
+- No se persisten PID como prueba de actividad. Los estados de procesos se reconstruyen desde procesos hijos supervisados al iniciar Lynko.
+
+## Límites conocidos de esta entrega
+
+- La arquitectura es incremental: Rust administra PHP y queue:work; Swift administra Node.js, bases de datos, Caddy, túneles y utilidades. No se ha trasladado todavía cada servicio a un único backend FFI.
+- La comprobación de PostgreSQL y Caddy confirma conectividad TCP local; no sustituye una consulta autenticada ni una validación completa de Caddyfile. Node y los workers se supervisan por vida del proceso porque sus puertos pueden ser dinámicos o inexistentes.
+- No hay recuperación automática. La política predeterminada es desactivada para evitar duplicar trabajos o escrituras. El grafo de dependencias todavía es declarativo/manual y no se almacena en una base de datos.
+- La detención del listener SMTP espera a su hilo de aceptación; las sesiones SMTP existentes tienen sus propios timeouts y no se bloquean durante el cierre de la interfaz.
+- La compilación Swift/FFI, las pruebas de servicios y la ejecución en macOS Monterey Intel deben validarse en el Mac de destino. Esta rama no publica una release.
+
+## Pruebas añadidas
+
+- Doble arranque y exclusión mutua del identificador/puerto.
+- Proceso terminado inesperadamente.
+- Detención de un grupo propio y escalado tras ignorar SIGTERM.
+- Validación de respuesta HTTP y transiciones inválidas.
+- Snapshot de identidad y política de reinicio desactivada.
+
 # Lynko 1.0.2
 
 Estabilización integral enfocada en límites de espera de procesos, manejo de errores y confiabilidad de operaciones externas.
