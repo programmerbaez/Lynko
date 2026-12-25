@@ -132,7 +132,7 @@ final class Model: ObservableObject {
             let normalized = try PersistenceStore.shared.importLegacySites(next)
             try JSONEncoder().encode(normalized).write(to: settings, options: .atomic)
             sites = normalized
-            let ids = Set(next.map { $0.id })
+            let ids = Set(normalized.map { $0.id })
             startupFailures = startupFailures.filter { ids.contains($0.key) }
         }
         catch { self.error = error.localizedDescription }
