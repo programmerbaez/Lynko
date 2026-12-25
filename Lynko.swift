@@ -271,8 +271,8 @@ struct Dashboard: View {
     @Binding var page:Int
     @ObservedObject var tools = Tools.shared
     @AppStorage("php") var php = "php"
-    let pages = ["General","Sitios","PHP","Servicios","Correo","Registros","Node.js","Dominios","Expose","Dumps","Depurador","Integraciones","Atajos","Acerca de","Actualizaciones"]
-    let icons = ["square.grid.2x2","globe","terminal","server.rack","envelope","doc.text","hexagon","lock.shield","network","tray.full","ladybug","puzzlepiece","keyboard","info.circle","arrow.down.circle"]
+    let pages = ["General","Sitios","PHP","Servicios","Correo","Registros","Node.js","Dominios","Expose","Dumps","Depurador","Integraciones","Atajos","Acerca de","Actualizaciones","Doctor y Monitor"]
+    let icons = ["square.grid.2x2","globe","terminal","server.rack","envelope","doc.text","hexagon","lock.shield","network","tray.full","ladybug","puzzlepiece","keyboard","info.circle","arrow.down.circle","stethoscope"]
     let clock = Timer.publish(every:2,on:.main,in:.common).autoconnect()
     @State private var query = ""
     @State private var persistenceNotice = ""
@@ -340,7 +340,7 @@ struct Dashboard: View {
             }.padding(.horizontal,18).padding(.top,25).frame(height:76)
             ScrollView {
                 VStack(spacing:2) {
-                    ForEach([0,1,2,6,7,8,3,4,9,10,5,12,11,14,13],id:\.self) { i in
+                    ForEach([0,1,2,6,7,8,3,4,9,10,5,15,12,11,14,13],id:\.self) { i in
                         if i == 1 || i == 3 || i == 9 {
                             Text(i == 1 ? "DESARROLLO" : (i == 3 ? "SERVICIOS" : "HERRAMIENTAS"))
                                 .font(DS.TypeStyle.meta.bold()).tracking(0.8).foregroundColor(.secondary)
@@ -490,7 +490,7 @@ struct Dashboard: View {
             ForEach(0..<9) { i in
                 Button(pages[i]) { page = i }.keyboardShortcut(KeyEquivalent(Character(String(i+1))))
             }
-            Button("Depurador") { page = 10 }.keyboardShortcut("d",modifiers:[.command,.shift])
+            Button("Depurador") { page = 10 }.keyboardShortcut("d",modifiers:[.command,.shift])\n            Button("Doctor y Monitor") { page = 15 }.keyboardShortcut("h",modifiers:[.command,.shift])
             Button("Dumps") { page = 9 }.keyboardShortcut("m",modifiers:[.command,.shift])
             Button("Integraciones") { page = 11 }.keyboardShortcut("i",modifiers:[.command,.shift])
         }.frame(width:0,height:0).clipped().opacity(0)
@@ -512,7 +512,7 @@ struct Dashboard: View {
             Button("Seleccionar PHP…") { if let path = choose(false) { php = path } }
             Text("Los sitios en Automático utilizan esta preferencia. Si escribes php, Lynko buscará una instalación local al iniciar.")
             }.panel()
-        case 6...12: extra
+        case 6...12: extra\n        case 15: DoctorMonitorPanel(model:model,tools:tools)
         case 14: UpdatesPanel(center:updates,model:model)
         default:
             LynkoLogo(size:112)
