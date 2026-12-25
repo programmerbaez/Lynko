@@ -1,6 +1,7 @@
 import SwiftUI
 import AppKit
 import Darwin
+import Darwin
 
 #if arch(arm64)
 let runtimeArch = "arm64"
@@ -49,7 +50,23 @@ final class Catalog:ObservableObject {
     }
     @Published var note = ""
     @Published var loading = false
+    private let processLock = NSLock()
+    private var activeProcess:Process?
+    private var cancellationRequested = false
+    private func isCancelled() -> Bool {
+        processLock.lock()
+        defer { processLock.unlock() }
+        return cancellationRequested
+    }
+    func cancel() {
+        processLock.lock()
+        cancellationRequested = true
+        let process = activeProcess
+        processLock.unlock()
+        process?.terminate()
+    }
     private func read(_ name:String,_ mode:String,_ selected:String) throws -> Listing {
+        if isCancelled() { throw CancellationError() }
         let task = Process()
         let file = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try Data().write(to:file,options:.withoutOverwriting)
@@ -61,15 +78,36 @@ final class Catalog:ObservableObject {
         task.standardOutput = output
         task.standardError = FileHandle.nullDevice
         task.standardInput = FileHandle.nullDevice
+        processLock.lock()
+        if cancellationRequested {
+            processLock.unlock()
+            throw CancellationError()
+        }
+        activeProcess = task
+        processLock.unlock()
+        defer {
+            processLock.lock()
+            if activeProcess === task { activeProcess = nil }
+            processLock.unlock()
+        }
         try task.run()
         let deadline = ProcessInfo.processInfo.systemUptime + (mode == "preview" ? 7.0 : 26.0)
         while task.isRunning {
-            if ProcessInfo.processInfo.systemUptime >= deadline {
+            if isCancelled() || ProcessInfo.processInfo.systemUptime >= deadline {
                 task.terminate()
+                let grace = ProcessInfo.processInfo.systemUptime + 0.5
+                while task.isRunning && ProcessInfo.processInfo.systemUptime < grace {
+                    Thread.sleep(forTimeInterval:0.025)
+                }
+                if task.isRunning { _ = Darwin.kill(task.processIdentifier,SIGKILL) }
+                task.waitUntilExit()
+                if isCancelled() { throw CancellationError() }
                 throw URLError(.timedOut)
             }
             Thread.sleep(forTimeInterval:0.05)
         }
+        if isCancelled() { throw CancellationError() }
+        try output.close()
         guard task.terminationStatus == 0 else { throw CocoaError(.fileReadCorruptFile) }
         return try JSONDecoder().decode(Listing.self,from:Data(contentsOf:file))
     }
@@ -82,6 +120,9 @@ final class Catalog:ObservableObject {
         if loading { if mode == "local" { pending = true }; return }
         if mode == "auto" && Date().timeIntervalSince(lastFetch) < 60 { return }
         let preview = rows.isEmpty && mode != "local"
+        processLock.lock()
+        cancellationRequested = false
+        processLock.unlock()
         loading = true
         note = ""
         DispatchQueue.global(qos:.utility).async {
@@ -95,7 +136,11 @@ final class Catalog:ObservableObject {
                     self.display(listing)
                     if mode != "local" && listing.warning.isEmpty { self.lastFetch = Date() }
                 case .failure(let error):
-                    self.note = "No se pudo actualizar el catálogo. " + error.localizedDescription + " Pulsa Actualizar catálogo para reintentar."
+                    if error is CancellationError {
+                        self.note = "Consulta cancelada. Puedes volver a actualizar el catálogo."
+                    } else {
+                        self.note = "No se pudo actualizar el catálogo. " + error.localizedDescription + " Pulsa Actualizar catálogo para reintentar."
+                    }
                 }
                 self.loading = false
                 if self.pending { self.pending = false; self.fetch(name,"local",selected) }
@@ -145,7 +190,11 @@ struct RuntimeTable:View {
                 Text("macOS " + runtimeOS + "  ·  " + runtimeArch).foregroundColor(.secondary)
             }
             Spacer()
-            Button("Actualizar catálogo") { catalog.fetch(kind,"online",selection) }.disabled(catalog.loading || busy)
+            if catalog.loading {
+                Button("Cancelar") { catalog.cancel() }.disabled(busy)
+            } else {
+                Button("Actualizar catálogo") { catalog.fetch(kind,"online",selection) }.disabled(busy)
+            }
         }
     }
     private var controls:some View {
