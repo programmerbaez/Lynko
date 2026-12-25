@@ -1,12 +1,15 @@
 name: Lynko CI
 on:
   push:
-    branches: [main, "phase/**"]
+    branches: [main]
   pull_request:
     branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: lynko-ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 jobs:
   rust:
     name: Rust quality
