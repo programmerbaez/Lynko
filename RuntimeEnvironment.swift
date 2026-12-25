@@ -56,7 +56,7 @@ enum RuntimeProbe {
         let p=URL(fileURLWithPath:path).standardizedFileURL.path
         let result=run(p,kind == .php ? ["-v"] : ["--version"])
         let first=result.1.components(separatedBy:.newlines).first ?? ""
-        let version=first.split(separator:" ").first(where:{$0.first?.isNumber == true}).map(String.init) ?? "desconocida"
+        let version=first.range(of:"[0-9]+(?:\\\\.[0-9]+)*",options:.regularExpression).map{String(first[$0])} ?? "desconocida"
         let file=run("/usr/bin/file",["-b",p]).1.lowercased()
         let arch=file.contains("arm64") && file.contains("x86_64") ? "universal" : (file.contains("arm64") ? "arm64" : (file.contains("x86_64") ? "x86_64" : "desconocida"))
         let compatible=arch == "universal" || (arch == "x86_64" && runtimeArch == "x64") || (arch == "arm64" && runtimeArch == "arm64")
@@ -163,7 +163,7 @@ struct RuntimeWorkbench: View {
     private func composerAction(_ arguments:[String]) {
         guard let s=site, !composerPath.isEmpty else { notice="Selecciona un proyecto y un Composer detectado."; return }
         let profile=ProjectRuntimeProfile.load(s.root)
-        let php=profile.phpPath ?? s.php
+        let php=profile.phpPath ?? (s.php.hasPrefix("/") ? s.php : (RuntimeProbe.scan(.php).first?.path ?? ""))
         guard fm.isExecutableFile(atPath:php) else { notice="El PHP configurado para este proyecto no es ejecutable."; return }
         Tools.shared.start("composer",php,[composerPath]+arguments,s.root)
         notice="Composer inició la operación. Consulta Registros para ver la salida."
