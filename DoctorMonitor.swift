@@ -202,7 +202,8 @@ struct DoctorMonitorPanel: View {
     @State private var logText = ""
     @State private var follow = true
     @State private var timer: Timer?
-    private let sources = ["Todos", "PHP", "SMTP", "MySQL", "PostgreSQL", "Redis", "HTTPS"]
+    private var sources: [String] { ["Todos", "PHP", "SMTP", "MySQL", "PostgreSQL", "Redis", "HTTPS"] + model.sites.map { $0.name } }
+    @State private var logLevel = "Todos"
     private var allFindings: [DoctorFinding] {
         if selectedProject == "Sistema" || selectedProject.isEmpty { return findings }
         guard let site = model.sites.first(where: { $0.id == selectedProject }) else { return findings }
@@ -226,11 +227,20 @@ struct DoctorMonitorPanel: View {
         .onDisappear { timer?.invalidate(); timer = nil }
         .onChange(of: section) { value in
             timer?.invalidate()
-            if value == "Monitor" { refreshMetrics(); timer = Timer.scheduledTimer(withTimeInterval: NSApp.isActive ? 5 : 30, repeats: true) { _ in DispatchQueue.main.async { refreshMetrics() } } }
+            if value == "Monitor" { refreshMetrics() }
             if value == "Registros" { loadLog() }
+            if value == "Monitor" || value == "Registros" {
+                timer = Timer.scheduledTimer(withTimeInterval: NSApp.isActive ? 5 : 30, repeats: true) { _ in
+                    DispatchQueue.main.async {
+                        if section == "Monitor" { refreshMetrics() }
+                        else if section == "Registros" && follow { loadLog() }
+                    }
+                }
+            }
         }
         .onChange(of: logSource) { _ in loadLog() }
         .onChange(of: logQuery) { _ in loadLog() }
+        .onChange(of: logLevel) { _ in loadLog() }
     }
     private var doctorView: some View {
         VStack(alignment: .leading, spacing: DS.Space.m) {
@@ -310,11 +320,12 @@ struct DoctorMonitorPanel: View {
                 Text("Registros unificados").font(DS.TypeStyle.section)
                 Spacer()
                 Toggle("Seguir", isOn: $follow).toggleStyle(.switch).labelsHidden().help("Seguir registros automáticamente")
-                Button("Copiar") { copyText(logText); tools.status = "Registro copiado" }.disabled(logText.isEmpty)
+                Button("Copiar") { copyText(redacted(logText)); tools.status = "Registro copiado sin valores sensibles" }.disabled(logText.isEmpty)
                 Button("Exportar") { exportLog() }.disabled(logText.isEmpty)
             }
             HStack {
                 Picker("Origen", selection: $logSource) { ForEach(sources, id: \.self) { Text($0) } }.frame(width: 160)
+                Picker("Nivel", selection: $logLevel) { ForEach(["Todos", "Error", "Warning", "Info", "Debug"], id: \.self) { Text($0) } }.frame(width: 130)
                 TextField("Buscar texto", text: $logQuery)
             }
             ScrollView {
@@ -361,8 +372,13 @@ struct DoctorMonitorPanel: View {
             return text.isEmpty ? nil : "── \(name) ──\n" + text
         }
         let value = chunks.joined(separator: "\n")
-        let filtered = logQuery.isEmpty ? value : value.split(separator: "\n", omittingEmptySubsequences: false).filter { $0.localizedCaseInsensitiveContains(logQuery) }.joined(separator: "\n")
-        logText = String(filtered.suffix(262144))
+        var lines = value.split(separator: "\n", omittingEmptySubsequences: false)
+        if !logQuery.isEmpty { lines = lines.filter { $0.localizedCaseInsensitiveContains(logQuery) } }
+        if logLevel != "Todos" {
+            let token = logLevel == "Warning" ? "warn" : logLevel.lowercased()
+            lines = lines.filter { $0.localizedCaseInsensitiveContains(token) }
+        }
+        logText = String(lines.joined(separator: "\n").suffix(262144))
     }
     private func exportReport() {
         let panel = NSSavePanel(); panel.nameFieldStringValue = "Lynko-Diagnostico-\(Int(Date().timeIntervalSince1970)).txt"
@@ -373,10 +389,16 @@ struct DoctorMonitorPanel: View {
         do { try report.write(to: url, atomically: true, encoding: .utf8); tools.status = "Informe guardado localmente." }
         catch { tools.status = "No se pudo guardar el informe: " + error.localizedDescription }
     }
+    private func redacted(_ input: String) -> String {
+        let pattern = #"(?i)(password|passwd|token|secret|api[_-]?key|app_key|authorization)(\s*[=:]\s*)([^\s,;]+)"#
+        guard let regex = try? NSRegularExpression(pattern: pattern) else { return input }
+        let range = NSRange(input.startIndex..<input.endIndex, in: input)
+        return regex.stringByReplacingMatches(in: input, range: range, withTemplate: "$1$2[REDACTED]")
+    }
     private func exportLog() {
         let panel = NSSavePanel(); panel.nameFieldStringValue = "Lynko-Registros.txt"; panel.allowedFileTypes = ["txt"]
         guard panel.runModal() == .OK, let url = panel.url else { return }
-        do { try logText.write(to: url, atomically: true, encoding: .utf8) }
+        do { try redacted(logText).write(to: url, atomically: true, encoding: .utf8); tools.status = "Registros exportados con redacción de valores sensibles." }
         catch { tools.status = error.localizedDescription }
     }
 }
