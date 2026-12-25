@@ -43,17 +43,18 @@ sub param {
     return '';
 }
 sub read_file {
-    my ($path,$max)=@_;
+    my ($path,$max,$truncate)=@_;
     return undef if !defined($path) || -l $path || !-f $path || $path !~ /\.eml$/i;
     my $root=abs_path($ENV{FARO_MAIL_ROOT}//'') or return undef;
     my $real=abs_path($path) or return undef;
     return undef unless index($real,$root.'/')==0;
     my $size=-s $real;
-    return undef unless defined($size) && $size>=0 && $size<=$max;
+    return undef unless defined($size) && $size>=0 && $size<=10485760;
+    return undef if !$truncate && $size>$max;
     open(my $f,'<:raw',$real) or return undef;
     my $bytes='';
-    my $read=read($f,$bytes,$max+1);
-    return undef unless defined($read) && $read<=$max;
+    my $read=read($f,$bytes,$max+($truncate ? 0 : 1));
+    return undef unless defined($read) && ($truncate || $read<=$max);
     return $bytes;
 }
 use Digest::SHA qw(sha256_hex);
@@ -111,7 +112,7 @@ if ($mode eq 'index'){
     load_sites();
     my @list;
     for my $path (@ARGV){
-        my $buf=read_file($path,65536);
+        my $buf=read_file($path,65536,1);
         next unless defined $buf;
         my ($head)=split /\r?\n\r?\n/,$buf,2;
         my $h=headers($head);
