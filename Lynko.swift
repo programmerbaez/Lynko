@@ -129,9 +129,9 @@ final class Model: ObservableObject {
         guard writable else { error = "Revisa sites.json antes de guardar"; return }
         do {
             try PersistenceStore.shared.open()
-            try PersistenceStore.shared.importLegacySites(next)
-            try JSONEncoder().encode(next).write(to: settings, options: .atomic)
-            sites = next
+            let normalized = try PersistenceStore.shared.importLegacySites(next)
+            try JSONEncoder().encode(normalized).write(to: settings, options: .atomic)
+            sites = normalized
             let ids = Set(next.map { $0.id })
             startupFailures = startupFailures.filter { ids.contains($0.key) }
         }
