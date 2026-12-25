@@ -70,3 +70,18 @@ Cambios aplicados en P08:
 - Se añadió una acción para cambiar la ubicación registrada de un proyecto. Valida la raíz Laravel, conserva el ID, puerto, PHP y preferencias por proyecto, y exige detener el servidor antes de reubicarlo.
 
 La hipótesis del usuario sobre el ejecutor de pruebas no queda confirmada por los registros disponibles. El defecto localizado está en el supervisor/health check, no en PHPUnit: una respuesta HTTP fallida podía hacer que Lynko retirara el sitio de los procesos activos y cerrara su túnel. La corrección evita esa consecuencia. La validación CI y la prueba manual con SGI Billar siguen pendientes.
+
+## Corrección adicional: resolución automática de PHP según Composer
+
+Se amplía el resolvedor por proyecto para que el modo Automático no elija ciegamente el PHP más reciente cuando el repositorio declara requisitos de plataforma.
+
+- Lee en modo de solo lectura `composer.json` (`require.php` y `require-dev.php`) y `composer.lock` (`platform.php`, `platform-dev.php` y requisitos PHP de paquetes y paquetes de desarrollo bloqueados).
+- Comprueba la versión real de cada ejecutable PHP detectado y evalúa los rangos de versión Composer habituales: `^`, `~`, comparadores, versiones parciales/wildcard, rangos combinados y alternativas OR.
+- Si hay restricciones, selecciona la versión instalada más baja que satisface todos los requisitos; esto evita preferir innecesariamente un PHP más nuevo cuando existe una versión anterior compatible con el proyecto y sus dependencias.
+- Si no hay metadatos/requisitos PHP aplicables, conserva el orden de resolución anterior.
+- La selección manual por proyecto sigue siendo autoritativa y no se reemplaza silenciosamente.
+- Si ninguna versión satisface Composer, Lynko no inicia el proyecto con una versión incompatible y presenta un diagnóstico con las restricciones y versiones detectadas.
+- No ejecuta Composer, no instala paquetes y no modifica `composer.json`, `composer.lock` ni `vendor/`. Los archivos JSON inválidos producen un diagnóstico explícito.
+- Se añadieron pruebas sintéticas para el escenario PHP 8.2.3 / 8.3.12 / 8.4.0 / 8.6.1, restricciones del proyecto y dependencias bloqueadas, ausencia de una versión compatible, selección manual y comportamiento anterior sin restricciones. CI ejecuta estas pruebas en los runners de scripts y macOS.
+
+Limitación deliberada: Composer permite expresiones de restricciones más amplias que las necesarias en los proyectos habituales. El resolvedor cubre los operadores y formatos comunes de restricciones PHP; una expresión no reconocida falla de forma conservadora y puede requerir selección manual. La selección de la versión más baja compatible es una heurística de compatibilidad, no una garantía de ausencia de avisos `Deprecated` ni una sustitución de las pruebas funcionales del proyecto.
