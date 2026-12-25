@@ -45,7 +45,8 @@ sub entries {
 my $automatic=($site eq '' || $site eq 'php');
 my $explicit=$automatic ? $preferred : $site;
 my @folders=("$home/Library/Application Support/Herd/bin","$home/.config/herd/bin",
-    '/opt/local/bin','/usr/local/bin','/opt/homebrew/bin','/usr/bin',
+    '/opt/local/bin','/usr/local/bin','/opt/homebrew/bin',
+    ($ENV{LYNKO_TEST_DISABLE_SYSTEM_PHP} ? () : '/usr/bin'),
     grep {m{^/} && !m{/\.\.?(/|$)}} split /:/,($ENV{LYNKO_INHERITED_PATH}//$ENV{FARO_INHERITED_PATH}//''));
 my $managed="$home/Library/Application Support/Lynko/Runtimes/php";
 if ($explicit =~ m{^/}) { add($explicit) }
