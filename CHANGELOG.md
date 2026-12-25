@@ -5,11 +5,11 @@
 - Base SQLite local con migraciones transaccionales y esquema versionado para proyectos, preferencias, runtimes, servicios, puertos, operaciones y respaldos.
 - UUID persistentes para proyectos; el catálogo JSON histórico se conserva y se respalda antes de reescribirlo para añadir identidad.
 - Importación de preferencias UserDefaults en Property Lists codificadas, excluyendo claves cuyo nombre sugiera secretos. UserDefaults sigue siendo la fuente activa para vistas existentes.
-- API de Keychain para secretos nuevos; las credenciales históricas no se eliminan ni migran automáticamente todavía.
+- Copia de credenciales históricas detectadas al Keychain, sin borrar los archivos originales ni cambiar todavía el consumo de servicios.
 - Validación de integridad SQLite, checkpoint WAL y restauración controlada con copia previa.
 - Parser de correo restringido al directorio Mail, con rechazo de enlaces simbólicos, rutas externas y mensajes por encima del límite.
 - Se conserva Bundle Identifier y Application Support históricos (dev.baez.Faro y ~/Library/Application Support/Faro).
-- Límites: migración histórica incompleta; respaldos no empaquetan aún todos los archivos externos; Keychain no sustituye todavía secretos de servicios; actualizador depende de HTTPS + SHA-256 de GitHub Releases + validación local de firma de código, sin manifiesto firmado independiente.
+- Límites: migración histórica incompleta; respaldos no empaquetan aún todos los archivos externos; servicios siguen leyendo credenciales históricas; actualizador depende de HTTPS + SHA-256 de GitHub Releases + validación local de firma de código, sin manifiesto firmado independiente.
 
 # Lynko 1.1.0
 
