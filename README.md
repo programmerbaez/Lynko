@@ -13,7 +13,7 @@ Aplicación independiente para desarrollo local con Laravel. Rust gestiona PHP, 
 
 Lynko inicializa lynko.sqlite dentro de ~/Library/Application Support/Faro, conserva sites.json como formato de compatibilidad y asigna UUID a cada proyecto. Las preferencias antiguas de UserDefaults se copian como Property Lists codificadas; la interfaz existente sigue leyendo UserDefaults en esta versión. El catálogo y los originales históricos no se eliminan.
 
-La capa SQLite aplica migraciones transaccionales, modo WAL, sincronización FULL, claves foráneas y permisos restrictivos. La API de Keychain está disponible para futuras migraciones de credenciales. Las contraseñas históricas de MySQL/PostgreSQL/Redis y los archivos laravel.env no se borran ni se reemplazan automáticamente.
+La capa SQLite aplica migraciones transaccionales, modo WAL, sincronización FULL, claves foráneas y permisos restrictivos. Lynko copia credenciales históricas detectadas al Keychain sin borrar los archivos originales; los servicios siguen usando esos archivos hasta completar una migración de consumo. Las contraseñas históricas de MySQL/PostgreSQL/Redis y los archivos laravel.env no se borran ni se reemplazan automáticamente.
 
 **Alcance de esta entrega:** P03 introduce la base y herramientas de migración, pero no declara completada la migración de cada almacén histórico. Los respaldos actuales verifican la base SQLite; todavía no constituyen una imagen completa de Mail, runtimes y datos de los motores. No incluyen secretos del Keychain. El actualizador aún no verifica un manifiesto firmado con una clave pública integrada. Consulta docs/PERSISTENCE-SECURITY.md antes de considerar esta versión lista para producción.
 
