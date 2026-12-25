@@ -10,6 +10,8 @@ $ENV{HOME}=$home;
 $ENV{FARO_INHERITED_PATH}='';
 my $root="$home/Proyectos de Software/SGI Billar";
 make_path($root);
+my $unicode_root="$home/Proyectos ñ/Aplicación 漢字";
+make_path($unicode_root);
 my $support="$home/Library/Application Support";
 my $herd="$support/Herd/bin/php84";
 my $managed="$support/Faro/Runtimes/php/8.3.12/bin/php";
@@ -29,6 +31,7 @@ sub resolve {
 }
 make_php($herd,0);
 is(resolve('php','php')->{path},$herd,'Herd versionado y ruta con espacios');
+is(resolve('php','php',$unicode_root)->{path},$herd,'ruta Unicode');
 make_php($managed,0);
 is(resolve('php','php')->{path},$managed,'PHP privado de Faro');
 make_php($manual,0);

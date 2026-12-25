@@ -1,5 +1,6 @@
 import SwiftUI
 import AppKit
+import Darwin
 
 private let releasesURL = URL(string:"https://github.com/programmerbaez/Lynko/releases")!
 private let appVersion = Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? "0.0.0"
@@ -20,17 +21,35 @@ struct UpdateRelease:Decodable {
     let size:Int?
 }
 
-private func runUpdater(_ executable:String,_ arguments:[String]) throws -> Data {
+private func runUpdater(_ executable:String,_ arguments:[String],timeout:TimeInterval = 35) throws -> Data {
     let process = Process()
-    let pipe = Pipe()
+    let outputURL = fm.temporaryDirectory.appendingPathComponent("lynko-update-\(UUID().uuidString).log")
+    try Data().write(to:outputURL,options:.withoutOverwriting)
+    defer { try? fm.removeItem(at:outputURL) }
+    let output = try FileHandle(forWritingTo:outputURL)
+    defer { try? output.close() }
     process.executableURL = URL(fileURLWithPath:executable)
     process.arguments = arguments
     process.standardInput = FileHandle.nullDevice
-    process.standardOutput = pipe
-    process.standardError = pipe
+    process.standardOutput = output
+    process.standardError = output
     try process.run()
-    let data = pipe.fileHandleForReading.readDataToEndOfFile()
-    process.waitUntilExit()
+    let deadline = ProcessInfo.processInfo.systemUptime + timeout
+    while process.isRunning {
+        if ProcessInfo.processInfo.systemUptime >= deadline {
+            process.terminate()
+            let grace = ProcessInfo.processInfo.systemUptime + 0.5
+            while process.isRunning && ProcessInfo.processInfo.systemUptime < grace {
+                Thread.sleep(forTimeInterval:0.025)
+            }
+            if process.isRunning { _ = Darwin.kill(process.processIdentifier,SIGKILL) }
+            process.waitUntilExit()
+            throw URLError(.timedOut)
+        }
+        Thread.sleep(forTimeInterval:0.025)
+    }
+    try output.close()
+    let data = try Data(contentsOf:outputURL)
     if process.terminationStatus != 0 {
         let text = String(decoding:data.suffix(500),as:UTF8.self)
         throw NSError(domain:"Lynko",code:Int(process.terminationStatus),userInfo:[NSLocalizedDescriptionKey:text.isEmpty ? "No se pudo verificar la actualización." : text])
@@ -90,7 +109,7 @@ final class UpdateCenter:ObservableObject {
             do {
                 try fm.createDirectory(at:folder,withIntermediateDirectories:true,attributes:[.posixPermissions:0o700])
                 let script = resources.appendingPathComponent("prepare-update.sh").path
-                _ = try runUpdater("/bin/bash",[script,url,version,digest,String(bytes),updateArch,folder.path])
+                _ = try runUpdater("/bin/bash",[script,url,version,digest,String(bytes),updateArch,folder.path],timeout:330)
                 DispatchQueue.main.async {
                     self.staged = folder
                     self.busy = false

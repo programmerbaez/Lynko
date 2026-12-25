@@ -1,3 +1,17 @@
+# Lynko 1.0.2
+
+Estabilización integral enfocada en límites de espera de procesos, manejo de errores y confiabilidad de operaciones externas.
+
+## Correcciones
+
+- El resolvedor de PHP captura la salida en un archivo temporal en lugar de esperar la tubería hasta EOF; impone un límite global de 8 segundos y finaliza procesos que exceden ese plazo.
+- El actualizador captura la salida sin depender de una tubería y aplica un límite de ejecución explícito; las descargas verificadas disponen de hasta 330 segundos para completar.
+- Se incrementa la compilación a 17 y se mantiene la compatibilidad mínima con macOS Monterey 12.7.6.
+
+## Validación pendiente en macOS
+
+La compilación Swift/AppKit, la integración FFI y el comportamiento de los procesos de servicios deben validarse en un Mac. No se publica una release en esta fase.
+
 # Lynko 1.0.1
 
 Actualización con mejoras de análisis de proyectos, interfaz y compatibilidad al compilar PHP.

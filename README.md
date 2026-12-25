@@ -1,6 +1,6 @@
 <img src="Resources/LynkoMark.png" width="100" alt="Lynko">
 
-# Lynko 1.0.1 para macOS
+# Lynko 1.0.2 para macOS
 
 **Local development, simplified.**
 

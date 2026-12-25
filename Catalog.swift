@@ -1,5 +1,6 @@
 import SwiftUI
 import AppKit
+import Darwin
 
 #if arch(arm64)
 let runtimeArch = "arm64"

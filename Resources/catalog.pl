@@ -133,13 +133,24 @@ if ($kind eq 'node') {
         }
     }
     if($mode ne 'preview' && -x '/opt/local/bin/port'){
+        my $available=probe(5,'/opt/local/bin/port','-q','list','php*');
+        for (split /\n/,$available){
+            next unless /^\s*php(\d{2,3})\s+\@(\d+\.\d+\.\d+)(?:_\d+)?\b/;
+            my ($digits,$v)=($1,$2);
+            my $b=branch($v); $b=~s/\.//g;
+            if ($b eq $digits && exists $all{branch($v)}{$v}) {
+                $all{branch($v)}{$v}{method}='port';
+                $all{branch($v)}{$v}{reason}='Disponible en MacPorts';
+            }
+        }
         for (split /\n/,probe(4,'/opt/local/bin/port','-q','installed','php[0-9]*')){
             next unless /^\s*php(\d{2,3})\s+\@(\d+\.\d+\.\d+)\b/;
             my ($digits,$v)=($1,$2);
             my $b=branch($v); $b=~s/\.//g;
-            add($v,'port','MacPorts') if $b eq $digits;
+            add($v,'port','Instalado mediante MacPorts') if $b eq $digits;
         }
-
+    } else {
+        push @errors,'MacPorts no está instalado; se muestran las versiones oficiales y las instalaciones locales.';
     }
 }
 my @paths=("$base/$kind");

@@ -1,4 +1,5 @@
 import Foundation
+import Darwin
 
 struct PHPResolution:Decodable {
     let path:String
@@ -16,18 +17,36 @@ enum PHPResolver {
 
     private static func run(_ mode:String,_ site:String,_ preferred:String,_ folder:String) throws -> Data {
         let task = Process()
-        let pipe = Pipe()
+        let outputURL = fm.temporaryDirectory.appendingPathComponent("lynko-php-\(UUID().uuidString).json")
+        try Data().write(to:outputURL,options:.withoutOverwriting)
+        defer { try? fm.removeItem(at:outputURL) }
+        let output = try FileHandle(forWritingTo:outputURL)
+        defer { try? output.close() }
         task.executableURL = URL(fileURLWithPath:"/usr/bin/perl")
         task.arguments = [resources.appendingPathComponent("resolve-php.pl").path,mode,site,preferred,folder]
         var env = ProcessInfo.processInfo.environment
         env["FARO_INHERITED_PATH"] = inherited
         task.environment = env
         task.standardInput = FileHandle.nullDevice
-        task.standardOutput = pipe
+        task.standardOutput = output
         task.standardError = FileHandle.nullDevice
         try task.run()
-        let data = pipe.fileHandleForReading.readDataToEndOfFile()
-        task.waitUntilExit()
+        let deadline = ProcessInfo.processInfo.systemUptime + 8
+        while task.isRunning {
+            if ProcessInfo.processInfo.systemUptime >= deadline {
+                task.terminate()
+                let grace = ProcessInfo.processInfo.systemUptime + 0.5
+                while task.isRunning && ProcessInfo.processInfo.systemUptime < grace {
+                    Thread.sleep(forTimeInterval:0.025)
+                }
+                if task.isRunning { _ = Darwin.kill(task.processIdentifier,SIGKILL) }
+                task.waitUntilExit()
+                throw URLError(.timedOut)
+            }
+            Thread.sleep(forTimeInterval:0.025)
+        }
+        try output.close()
+        let data = try Data(contentsOf:outputURL)
         guard task.terminationStatus == 0 else { throw CocoaError(.fileReadUnknown) }
         return data
     }
