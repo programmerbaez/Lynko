@@ -114,6 +114,8 @@ final class Model: ObservableObject {
             }
             sites = try PersistenceStore.shared.importLegacySites(sites)
             try PersistenceStore.shared.importUserDefaults()
+            let keychainFailures = LynkoKeychain.shared.migrateLegacyCredentials(in: dataDir)
+            if !keychainFailures.isEmpty { self.error = "No se pudieron copiar algunas credenciales al llavero. Los archivos originales siguen intactos." }
             if fm.fileExists(atPath: settings.path) { try JSONEncoder().encode(sites).write(to: settings, options: .atomic) }
         } catch {
             writable = false
