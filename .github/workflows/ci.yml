@@ -41,7 +41,6 @@ jobs:
         run: |
           find Resources tests -type f -name '*.pl' -print0 | xargs -0 -r -n1 perl -c
           perl tests/updates.pl
-          perl tests/php-resolver.pl
       - name: Repository hygiene
         run: |
           ! git ls-files | grep -E '(^|/)(\.DS_Store|Compilacion\.log|Diagnostico\.txt|target/|dist/)'
@@ -52,6 +51,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
+      - name: Perl resolver tests (macOS has no bundled PHP CLI)
+        run: perl tests/php-resolver.pl
       - name: Build and package locally
         run: bash Empaquetar.command
       - name: Verify ZIP, manifest and bundle
@@ -66,6 +67,7 @@ jobs:
           /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' dist/Lynko.app/Contents/Info.plist | grep -Fx "$version"
           /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' dist/Lynko.app/Contents/Info.plist | grep -Fx 'dev.baez.Lynko'
           lipo -verify_arch "$arch" dist/Lynko.app/Contents/MacOS/Lynko
+          python3 -m json.tool "$manifest" >/dev/null
           codesign --verify --deep --strict dist/Lynko.app
       - uses: actions/upload-artifact@v4
         with:
