@@ -55,9 +55,7 @@ fn query(sql: &str) -> Result<Vec<String>, String> {
 
 fn list(kind: &str, json: bool) -> Result<(), String> {
     let sql = match kind {
-        "sites" => {
-            "SELECT name || char(9) || root || char(9) || port FROM projects ORDER BY name;"
-        }
+        "sites" => "SELECT name || char(9) || root || char(9) || port FROM projects ORDER BY name;",
         "services" => "SELECT kind || char(9) || id FROM services ORDER BY kind;",
         _ => return Err("Subcomando desconocido.".into()),
     };
@@ -88,7 +86,9 @@ fn list(kind: &str, json: bool) -> Result<(), String> {
 }
 
 fn doctor(json: bool) {
-    let checks = ["swiftc", "cargo", "rustc", "perl", "php", "node", "composer"];
+    let checks = [
+        "swiftc", "cargo", "rustc", "perl", "php", "node", "composer",
+    ];
     let path = env::var_os("PATH").unwrap_or_default();
     let found: Vec<(&str, bool)> = checks
         .iter()
@@ -147,9 +147,7 @@ fn run() -> Result<(), String> {
                 );
             }
         }
-        Some("sites") | Some("services")
-            if args.get(1).map(String::as_str) == Some("list") =>
-        {
+        Some("sites") | Some("services") if args.get(1).map(String::as_str) == Some("list") => {
             list(&args[0], json)?;
         }
         Some("php") if args.get(1).map(String::as_str) == Some("list") => {

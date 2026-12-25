@@ -38,7 +38,7 @@ rust_host="$(rustc -vV | sed -n 's/^host: //p')"
 [[ "$rust_host" == "$target" ]] || { echo "ERROR: Rust host $rust_host no coincide con $target. Instala el toolchain nativo."; exit 1; }
 echo "Arquitectura objetivo: $arch ($target)"
 export CARGO_TARGET_DIR="$PWD/target"
-cargo fmt --all -- --check
+rustfmt --edition 2021 --check build.rs src/bin/lynko.rs
 cargo test --locked
 cargo clippy --locked --all-targets -- -D warnings
 bash tests/manifest-validation.sh

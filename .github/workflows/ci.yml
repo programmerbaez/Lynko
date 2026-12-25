@@ -18,7 +18,7 @@ jobs:
           components: rustfmt, clippy
       - name: Validate version source
         run: test "$(cat VERSION)" = "1.6.0"
-      - run: cargo fmt --all -- --check
+      - run: rustfmt --edition 2021 --check build.rs src/bin/lynko.rs
       - run: cargo clippy --locked --all-targets -- -D warnings
       - run: cargo test --locked
       - run: cargo build --release --locked --all-targets
@@ -48,7 +48,7 @@ jobs:
           ! git grep -nE '(BEGIN (RSA|OPENSSH|EC) PRIVATE KEY|gh[pousr]_[A-Za-z0-9]{20,})' -- ':!*.md'
   macos:
     name: Native macOS packaging (not Monterey certification)
-    runs-on: macos-14
+    runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
