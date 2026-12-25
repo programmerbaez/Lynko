@@ -321,6 +321,33 @@ final class LynkoKeychain {
         return result as? Data
     }
 
+    func migrateLegacyCredentials(in root: URL) -> [String] {
+        var failures = [String]()
+        let files: [(String, URL)] = [
+            ("mysql.password", root.appendingPathComponent("mysql/password")),
+            ("mysql.admin", root.appendingPathComponent("mysql/admin")),
+            ("postgres.password", root.appendingPathComponent("postgres/password")),
+            ("redis.password", root.appendingPathComponent("redis/password"))
+        ]
+        for (account, url) in files where fm.fileExists(atPath: url.path) {
+            do {
+                if try read(account: account) == nil { try store(Data(contentsOf: url), account: account) }
+            } catch { failures.append(account) }
+        }
+        for service in ["mysql", "postgres", "redis"] {
+            let env = root.appendingPathComponent(service).appendingPathComponent("laravel.env")
+            guard let text = try? String(contentsOf: env, encoding: .utf8) else { continue }
+            for line in text.split(whereSeparator: \\.isNewline) {
+                let pair = line.split(separator: "=", maxSplits: 1)
+                guard pair.count == 2, pair[0].hasSuffix("_PASSWORD") else { continue }
+                let account = service + ".laravel-password"
+                do { if try read(account: account) == nil { try store(Data(pair[1].utf8), account: account) } }
+                catch { failures.append(account) }
+            }
+        }
+        return Array(Set(failures)).sorted()
+    }
+
     func delete(account: String) throws {
         let query: [String: Any] = [kSecClass as String: kSecClassGenericPassword,
                                     kSecAttrService as String: service,
