@@ -1,12 +1,21 @@
 <img src="Resources/LynkoMark.png" width="100" alt="Lynko">
 
-# Lynko 1.1.0 para macOS
+# Lynko 1.2.0 para macOS
 
 **Local development, simplified.**
 
 Lynko es el nuevo nombre de Faro. Cierra Faro con ⌘Q y ejecuta `bash Compilar.command` para generar `dist/Lynko.app`. El primer cambio de nombre requiere recompilar. Conserva `~/Library/Application Support/Faro` y el identificador `dev.baez.Faro` para reutilizar los sitios, correos, preferencias y servicios. Evita abrir ambas apps al mismo tiempo.
 
 Aplicación independiente para desarrollo local con Laravel. Rust gestiona PHP, SMTP y el protocolo DBGp. SwiftUI presenta el panel y controla las herramientas externas. Se incluyen el código y la biblioteca Intel comprimida en `Intel/libfaro.a.gz`. Al ejecutar `bash Compilar.command` se descomprime y se comprueba su SHA-256 automáticamente. No se distribuyen binarios de Herd.
+
+
+## Persistencia y seguridad (1.2.0)
+
+Lynko inicializa lynko.sqlite dentro de ~/Library/Application Support/Faro, conserva sites.json como formato de compatibilidad y asigna UUID a cada proyecto. Las preferencias antiguas de UserDefaults se copian como Property Lists codificadas; la interfaz existente sigue leyendo UserDefaults en esta versión. El catálogo y los originales históricos no se eliminan.
+
+La capa SQLite aplica migraciones transaccionales, modo WAL, sincronización FULL, claves foráneas y permisos restrictivos. La API de Keychain está disponible para futuras migraciones de credenciales. Las contraseñas históricas de MySQL/PostgreSQL/Redis y los archivos laravel.env no se borran ni se reemplazan automáticamente.
+
+**Alcance de esta entrega:** P03 introduce la base y herramientas de migración, pero no declara completada la migración de cada almacén histórico. Los respaldos actuales verifican la base SQLite; todavía no constituyen una imagen completa de Mail, runtimes y datos de los motores. No incluyen secretos del Keychain. El actualizador aún no verifica un manifiesto firmado con una clave pública integrada. Consulta docs/PERSISTENCE-SECURITY.md antes de considerar esta versión lista para producción.
 
 ## Motor de procesos y servicios (1.1.0)
 
