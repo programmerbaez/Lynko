@@ -323,8 +323,7 @@ private struct ProjectBatchImporter:View {
         selected = []
         result = ""
         let folder = URL(fileURLWithPath:path,isDirectory:true).resolvingSymlinksInPath().standardizedFileURL
-        do {
-            var found = [URL]()
+        var found = [URL]()
             let keys:[URLResourceKey] = [.isDirectoryKey,.isSymbolicLinkKey]
             let ignored:Set<String> = [".git","vendor","node_modules","storage","Pods",".idea",".vscode","cache"]
             if fm.fileExists(atPath:folder.appendingPathComponent("artisan").path) {
@@ -350,9 +349,6 @@ private struct ProjectBatchImporter:View {
                 !model.sites.contains(where:{ URL(fileURLWithPath:$0.root).resolvingSymlinksInPath().standardizedFileURL.path == candidate.resolvingSymlinksInPath().standardizedFileURL.path })
             }.map { $0.resolvingSymlinksInPath().standardizedFileURL.path })
             if projects.isEmpty { result = "No se encontraron proyectos Laravel dentro de la carpeta seleccionada ni sus subcarpetas." }
-        } catch {
-            result = "No se pudo analizar la carpeta: " + error.localizedDescription
-        }
         scanning = false
     }
     private func importSelected() {
