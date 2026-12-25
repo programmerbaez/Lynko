@@ -1,5 +1,14 @@
 # Registro de cambios
 
+## 1.4.0 — Administración de servicios y bases de datos (P05)
+
+- Panel central de inventario y diagnóstico de servicios existentes, reutilizando Tools como único supervisor de procesos.
+- Detección de ejecutables, versión, arquitectura, origen de instalación, puertos, rutas de datos, uptime y último error cuando está disponible.
+- Catálogo independiente de respaldos SQL con validación de archivo/metadata y eliminación confirmada.
+- No se copian directorios de datos activos como si fueran respaldos consistentes; la restauración SQL automática, gestión de usuarios/roles, Keychain para perfiles de conexión, importación/exportación por motor y administración completa de Caddy/túneles siguen pendientes.
+- No se modifican archivos .env de proyectos ni se exponen túneles automáticamente.
+
+
 ## 1.3.0 — Gestión de entornos y runtimes (P04)
 
 - Inventario de PHP y Node.js con comprobación de ejecución, arquitectura, origen, php.ini y extensiones activas.
