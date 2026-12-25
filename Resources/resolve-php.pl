@@ -12,8 +12,8 @@ my ($mode,$site,$preferred,$root)=@ARGV;
 my $home=$ENV{HOME};
 my $json=JSON::PP->new->utf8;
 sub emit {
-    my ($path,$message)=@_;
-    print $json->encode({path=>decode('UTF-8',$path),message=>$message});
+    my ($path,$message,$version)=@_;
+    print $json->encode({path=>decode('UTF-8',$path),message=>$message,version=>$version});
     exit;
 }
 sub normalize {
@@ -259,7 +259,7 @@ for my $path (@candidates) {
     last if time()>=$resolution_deadline;
     my ($version,$parsed)=probe_version($path);
     push @probed,{path=>$path,version=>$version,parts=>$parsed} if defined $version;
-    if (!$automatic && @probed) { emit($path,'') }
+    if (!$automatic && @probed) { emit($path,'',$probed[0]{version}) }
 }
 if (time()>=$resolution_deadline) {
     emit('','La comprobación de PHP superó el tiempo disponible. Revisa el ejecutable configurado o selecciona otra versión.');
@@ -277,7 +277,7 @@ if ($automatic && @$requirements) {
     if (@compatible) {
         # Prefer the lowest installed PHP that satisfies the project and its locked packages.
         @compatible=sort {compare_version($a->{parts},$b->{parts}) || $a->{path} cmp $b->{path}} @compatible;
-        emit($compatible[0]{path},'');
+        emit($compatible[0]{path},'',$compatible[0]{version});
     }
     my @constraints=map {$_->{source}.': '.$_->{value}} @$requirements;
     my @versions=map {$_->{version}} @probed;
@@ -286,7 +286,7 @@ if ($automatic && @$requirements) {
 }
 if (@probed) {
     # Without Composer PHP constraints, preserve the previous newest-first resolution order.
-    emit($probed[0]{path},'');
+    emit($probed[0]{path},'',$probed[0]{version});
 }
 if (!$automatic) {
     emit('','La versión de PHP fijada para este sitio no funciona. En Sitios → Versión de PHP elige Automático u otro ejecutable.');
