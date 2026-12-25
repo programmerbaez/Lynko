@@ -57,7 +57,7 @@ ffi_link_flags=()
 while IFS= read -r symbol; do ffi_link_flags+=(-Xlinker -u -Xlinker "_$symbol"); done <<< "$ffi_symbols"
 app="dist/Lynko.app"
 rm -rf "$app"
-mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
+mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources/cli"
 cp Info.plist "$app/Contents/Info.plist"
 cp Resources/* "$app/Contents/Resources/"
 [[ -s "$app/Contents/Resources/Lynko.icns" ]] || { echo "ERROR: icono ausente."; exit 1; }
@@ -65,13 +65,20 @@ for resource in apply-update.sh prepare-update.sh releases.pl database.sh; do
   [[ -s "$app/Contents/Resources/$resource" ]] || { echo "ERROR: recurso faltante: $resource"; exit 1; }
 done
 xcrun swiftc -swift-version 5 -parse-as-library -O -target "$swift_target" -import-objc-header Bridge.h Lynko.swift Tools.swift Panels.swift Catalog.swift Mail.swift Persistence.swift Identity.swift Updates.swift PHPResolver.swift RuntimeEnvironment.swift ProjectManifest.swift ServiceDatabase.swift DoctorMonitor.swift MenuBar.swift Commands.swift DesignSystem.swift Design.swift -framework UserNotifications -framework WebKit "$lib" -framework SwiftUI -framework AppKit -framework Security -framework SystemConfiguration -liconv -lsqlite3 "${ffi_link_flags[@]}" -o "$app/Contents/MacOS/Lynko"
-cp "$cli" "$app/Contents/MacOS/lynko"
+cp "$cli" "$app/Contents/Resources/cli/lynko"
+cli="$app/Contents/Resources/cli/lynko"
+gui="$app/Contents/MacOS/Lynko"
+[[ -x "$gui" && -x "$cli" ]] || { echo "ERROR: faltan ejecutables GUI o CLI."; exit 1; }
+if cmp -s "$gui" "$cli"; then echo "ERROR: el ejecutable gráfico fue reemplazado por la CLI."; exit 1; fi
+[[ "$("$cli" --version)" == "lynko $version" ]] || { echo "ERROR: la CLI empaquetada no responde correctamente."; exit 1; }
+[[ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$app/Contents/Info.plist")" == Lynko ]] || { echo "ERROR: CFBundleExecutable no apunta a Lynko."; exit 1; }
+echo "OK: ejecutables GUI y CLI separados (compatible con APFS/HFS+ sin distinción de mayúsculas)."
 echo "Enlace Swift y símbolos FFI verificados."
 /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Contents/Info.plist" | grep -Fx "$bundle_id"
 /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Contents/Info.plist" | grep -Fx "$version"
 /usr/libexec/PlistBuddy -c 'Print :LSMinimumSystemVersion' "$app/Contents/Info.plist" | grep -Fx "$minimum"
 xcrun lipo "$app/Contents/MacOS/Lynko" -verify_arch "$arch"
-xcrun lipo "$app/Contents/MacOS/lynko" -verify_arch "$arch"
+xcrun lipo "$cli" -verify_arch "$arch"
 otool -L "$app/Contents/MacOS/Lynko"
 codesign --force --sign - "$app"
 codesign --verify --deep --strict "$app"
