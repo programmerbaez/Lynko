@@ -88,7 +88,7 @@ final class PersistenceStore {
             throw PersistenceError.sqlite(String(cString: sqlite_error(db)))
         }
         guard let value = sqlite_column_text(statement, 0) else { return nil }
-        return String(cString: value)
+        return String(decodingCString: value, as: UTF8.self)
     }
 
     private func migrate() throws {
