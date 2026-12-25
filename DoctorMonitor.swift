@@ -283,48 +283,139 @@ struct DoctorMonitorPanel: View {
     }
     private var doctorView: some View {
         VStack(alignment: .leading, spacing: DS.Space.m) {
-            HStack {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("Lynko Doctor").font(DS.TypeStyle.section)
-                    Text(lastRun.map { "Última revisión · " + DateFormatter.localizedString(from: $0, dateStyle: .short, timeStyle: .short) } ?? "Diagnóstico local bajo demanda").font(DS.TypeStyle.meta).foregroundColor(.secondary)
-                }
-                Spacer()
-                Button { runDoctor() } label: { Label("Analizar", systemImage: "stethoscope") }.disabled(busy)
-                Button { exportReport() } label: { Label("Exportar informe", systemImage: "square.and.arrow.up") }.disabled(findings.isEmpty)
+            doctorHeader
+            projectScopePicker
+            findingsSummary
+            diagnosisProgress
+            findingsList
+            doctorSafetyNote
+        }
+        .panel()
+    }
+
+    private var doctorHeader: some View {
+        HStack {
+            VStack(alignment: .leading, spacing: 3) {
+                Text("Lynko Doctor").font(DS.TypeStyle.section)
+                Text(lastRunDescription)
+                    .font(DS.TypeStyle.meta)
+                    .foregroundColor(.secondary)
             }
-            Picker("Ámbito", selection: $selectedProject) {
-                Text("Sistema").tag("Sistema")
-                ForEach(model.sites) { Text($0.name).tag($0.id) }
-            }.frame(maxWidth: 280)
-            HStack(spacing: DS.Space.s) {
-                summary("Correctos", allFindings.filter { $0.state == .ok }.count, .green)
-                summary("Avisos", allFindings.filter { $0.state == .warning || $0.state == .error }.count, .orange)
-                summary("Omitidos", allFindings.filter { $0.state == .skipped || $0.state == .unavailable }.count, .secondary)
+            Spacer()
+            Button(action: runDoctor) {
+                Label("Analizar", systemImage: "stethoscope")
             }
-            if busy { ProgressView("Ejecutando comprobaciones locales…") }
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: 7) {
-                    ForEach(allFindings) { item in
-                        DisclosureGroup {
-                            VStack(alignment: .leading, spacing: 5) {
-                                if !item.evidence.isEmpty { Text("Evidencia · " + item.evidence).textSelection(.enabled) }
-                                if !item.cause.isEmpty { Text("Causa probable · " + item.cause) }
-                                if !item.remedy.isEmpty { Text("Solución sugerida · " + item.remedy) }
-                            }.font(DS.TypeStyle.meta).foregroundColor(.secondary).padding(.vertical, 5)
-                        } label: {
-                            HStack(alignment: .top, spacing: DS.Space.s) {
-                                Image(systemName: item.symbol).foregroundColor(item.tint).frame(width: 18)
-                                VStack(alignment: .leading, spacing: 2) {
-                                    HStack { Text(item.name).fontWeight(.medium); Text(item.severity).font(DS.TypeStyle.meta).foregroundColor(.secondary); Spacer(); Text(item.state.rawValue).font(DS.TypeStyle.meta).foregroundColor(item.tint) }
-                                    Text(item.detail).font(DS.TypeStyle.meta).foregroundColor(.secondary).lineLimit(2)
-                                }
-                            }.padding(DS.Space.s).contentShape(Rectangle())
-                        }.accessibilityElement(children: .contain)
-                    }
+            .disabled(busy)
+            Button(action: exportReport) {
+                Label("Exportar informe", systemImage: "square.and.arrow.up")
+            }
+            .disabled(findings.isEmpty)
+        }
+    }
+
+    private var lastRunDescription: String {
+        guard let date = lastRun else { return "Diagnóstico local bajo demanda" }
+        let formatted = DateFormatter.localizedString(from: date, dateStyle: .short, timeStyle: .short)
+        return "Última revisión · " + formatted
+    }
+
+    private var projectScopePicker: some View {
+        Picker("Ámbito", selection: $selectedProject) {
+            Text("Sistema").tag("Sistema")
+            ForEach(model.sites) { site in
+                Text(site.name).tag(site.id)
+            }
+        }
+        .frame(maxWidth: 280)
+    }
+
+    private var findingsSummary: some View {
+        let values = allFindings
+        let correct = values.filter { $0.state == .ok }.count
+        let warnings = values.filter { $0.state == .warning || $0.state == .error }.count
+        let skipped = values.filter { $0.state == .skipped || $0.state == .unavailable }.count
+        return HStack(spacing: DS.Space.s) {
+            summary("Correctos", correct, .green)
+            summary("Avisos", warnings, .orange)
+            summary("Omitidos", skipped, .secondary)
+        }
+    }
+
+    @ViewBuilder
+    private var diagnosisProgress: some View {
+        if busy {
+            ProgressView("Ejecutando comprobaciones locales…")
+        }
+    }
+
+    private var findingsList: some View {
+        let values = allFindings
+        return ScrollView {
+            LazyVStack(alignment: .leading, spacing: 7) {
+                ForEach(values) { finding in
+                    findingRow(finding)
                 }
-            }.frame(minHeight: 250)
-            Text("Las comprobaciones son de solo lectura. No se ejecutan migraciones, instalaciones ni reparaciones automáticas.").font(DS.TypeStyle.meta).foregroundColor(.secondary)
-        }.panel()
+            }
+        }
+        .frame(minHeight: 250)
+    }
+
+    private func findingRow(_ finding: DoctorFinding) -> some View {
+        DisclosureGroup {
+            findingDetails(finding)
+        } label: {
+            findingLabel(finding)
+        }
+        .accessibilityElement(children: .contain)
+    }
+
+    private func findingDetails(_ finding: DoctorFinding) -> some View {
+        VStack(alignment: .leading, spacing: 5) {
+            if !finding.evidence.isEmpty {
+                Text("Evidencia · " + finding.evidence).textSelection(.enabled)
+            }
+            if !finding.cause.isEmpty {
+                Text("Causa probable · " + finding.cause)
+            }
+            if !finding.remedy.isEmpty {
+                Text("Solución sugerida · " + finding.remedy)
+            }
+        }
+        .font(DS.TypeStyle.meta)
+        .foregroundColor(.secondary)
+        .padding(.vertical, 5)
+    }
+
+    private func findingLabel(_ finding: DoctorFinding) -> some View {
+        HStack(alignment: .top, spacing: DS.Space.s) {
+            Image(systemName: finding.symbol)
+                .foregroundColor(finding.tint)
+                .frame(width: 18)
+            VStack(alignment: .leading, spacing: 2) {
+                HStack {
+                    Text(finding.name).fontWeight(.medium)
+                    Text(finding.severity)
+                        .font(DS.TypeStyle.meta)
+                        .foregroundColor(.secondary)
+                    Spacer()
+                    Text(finding.state.rawValue)
+                        .font(DS.TypeStyle.meta)
+                        .foregroundColor(finding.tint)
+                }
+                Text(finding.detail)
+                    .font(DS.TypeStyle.meta)
+                    .foregroundColor(.secondary)
+                    .lineLimit(2)
+            }
+        }
+        .padding(DS.Space.s)
+        .contentShape(Rectangle())
+    }
+
+    private var doctorSafetyNote: some View {
+        Text("Las comprobaciones son de solo lectura. No se ejecutan migraciones, instalaciones ni reparaciones automáticas.")
+            .font(DS.TypeStyle.meta)
+            .foregroundColor(.secondary)
     }
     private var monitorView: some View {
         VStack(alignment: .leading, spacing: DS.Space.m) {
