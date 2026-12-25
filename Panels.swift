@@ -92,6 +92,13 @@ struct ExtraPanels: View {
             ForEach(model.sites) { s in
                 let key = "node-\(s.port)"
                 Text(s.name).font(DS.TypeStyle.section)
+                if let process = tools.tasks[key] {
+                    HStack {
+                        Label("PID " + String(process.processIdentifier) + " · " + tools.state(key),systemImage:"terminal")
+                        if let started = tools.startedAt[key] { Text(String(Int(Date().timeIntervalSince(started))) + " s") }
+                    }.font(DS.TypeStyle.meta).foregroundColor(.secondary)
+                }
+                if let failure = tools.lastErrors[key] { Text(failure).font(DS.TypeStyle.meta).foregroundColor(.orange) }
                 HStack {
                     ForEach(["install","dev","build"],id:\.self) { task in
                         Button(task == "install" ? "npm install" : "npm run " + task) {
@@ -110,6 +117,11 @@ struct ExtraPanels: View {
         VStack(alignment:.leading,spacing:DS.Space.m) {
             Text("HTTPS local con Caddy").font(DS.TypeStyle.section)
             Text("Agrega el dominio, inicia PHP y HTTPS, y autoriza la raíz local si quieres que el navegador confíe en ella. Reinicia HTTPS si cambia la lista de sitios.")
+            if let process = tools.tasks["https"] {
+                Label("PID " + String(process.processIdentifier) + " · " + tools.state("https"),systemImage:"network")
+                    .font(DS.TypeStyle.meta).foregroundColor(.secondary)
+            }
+            if let failure = tools.lastErrors["https"] { Text(failure).font(DS.TypeStyle.meta).foregroundColor(.orange) }
             HStack {
                 Button("Instalar Caddy") { tools.install("caddy") }
                 Button(tools.active("https") ? "Detener HTTPS" : "Iniciar HTTPS") {

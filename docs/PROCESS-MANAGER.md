@@ -63,7 +63,7 @@ Rust inicia cada proceso en un grupo propio mediante CommandExt::process_group(0
 5. Si sigue vivo, vuelve a verificar el grupo y envía SIGKILL.
 6. Confirma la terminación con try_wait; conserva error si no puede confirmarla.
 
-Swift solicita terminación al objeto Process. La escalada comprueba el mismo objeto y PID antes de enviar SIGKILL. No se usa un PID guardado en disco para terminar procesos. Si la identidad no se puede verificar, el supervisor prefiere informar un error a terminar un proceso ajeno.
+Swift solicita terminación al objeto Process. La escalada comprueba el mismo objeto y PID antes de enviar SIGKILL. Las bases de datos disponen de hasta treinta segundos para cerrar y no se detienen mientras service.sh no haya completado su inicialización (marcador service.pid posterior al inicio). Si la inicialización sigue en curso, el cierre de Lynko se cancela en lugar de matar el servicio. No se usa un PID guardado en disco para terminar procesos. Si la identidad no se puede verificar, el supervisor prefiere informar un error a terminar un proceso ajeno.
 
 ## Políticas de recuperación
 

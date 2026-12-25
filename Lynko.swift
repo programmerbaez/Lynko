@@ -77,6 +77,7 @@ final class Model: ObservableObject {
     @Published var phpPaths = [UInt16:String]()
     @Published var running = Set<UInt16>()
     @Published var processes = [ManagedProcess]()
+    @Published var processShutdownError:String?
     private var refreshInFlight = false
     @Published var error = ""
     @Published var smtp = ""
@@ -167,7 +168,13 @@ final class Model: ObservableObject {
             let remains = job_state(port,true)
             DispatchQueue.main.async {
                 self.starting.remove(port)
-                if remains { self.error = "No se pudo confirmar la detención del proceso en el puerto \(port)." }
+                if remains {
+                    self.error = "No se pudo confirmar la detención del proceso en el puerto \(port)."
+                } else {
+                    self.processes.removeAll { $0.port == port }
+                    self.running.remove(port)
+                    self.phpPaths.removeValue(forKey:port)
+                }
                 self.refresh()
                 completion?()
             }

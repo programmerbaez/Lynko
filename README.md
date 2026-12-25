@@ -14,7 +14,7 @@ Lynko supervisa los sitios PHP y sus colas con un registro de procesos Rust. El 
 
 - PHP se marca saludable solo tras recibir una respuesta HTTP local. Una cola se marca activa mientras su proceso hijo siga vivo.
 - Detener un servicio solicita SIGTERM y espera. Los workers Laravel disponen de un periodo mayor para terminar el trabajo actual. SIGKILL solo se utiliza después de comprobar el grupo de procesos creado por Lynko.
-- No hay reinicios automáticos. Usa Reiniciar de forma explícita para evitar trabajos duplicados y escrituras inesperadas.
+- No hay reinicios automáticos. Usa Reiniciar de forma explícita para evitar trabajos duplicados y escrituras inesperadas. Lynko no interrumpe la inicialización de MySQL, PostgreSQL o Redis; si todavía no termina, cancela el cierre de la aplicación y te permite intentarlo de nuevo.
 - Los estados y registros se reconstruyen al abrir la aplicación; no se reanudan procesos por PID guardados.
 
 ## Barra de menús y ejecución en segundo plano

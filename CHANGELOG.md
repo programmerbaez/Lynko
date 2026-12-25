@@ -10,7 +10,7 @@ Motor de procesos y servicios con supervisión explícita, control de ciclo de v
 - PHP no se considera listo hasta responder a una petición HTTP local. Las colas se consideran activas solo mientras el proceso supervisado permanezca vivo.
 - Los procesos Rust se inician en su propio grupo. La detención envía SIGTERM, espera un plazo acotado y solo escala a SIGKILL si el grupo sigue siendo verificable como propio. Las colas Laravel reciben hasta 30 segundos para terminar el trabajo en curso.
 - Las llamadas de inicio, detención y cierre del motor se ejecutan fuera del hilo principal. Command+Q y el actualizador esperan el cierre del motor antes de continuar, con un límite global.
-- El supervisor Swift registra PID, inicio, salida y error de los procesos auxiliares. Incorpora detención escalonada, comprobaciones de MySQL, PostgreSQL, Redis y Caddy, y reinicio manual sin crear una segunda instancia.
+- El supervisor Swift registra PID, inicio, salida y error de los procesos auxiliares. Incorpora detención escalonada (hasta 30 segundos para bases de datos), comprobaciones de MySQL, PostgreSQL, Redis y Caddy, y reinicio manual sin crear una segunda instancia. No interrumpe una inicialización de base de datos.
 - SMTP conserva su listener con cierre ordenado y comprobación de saludo. El listener DBGp ahora acepta cancelación explícita.
 - No se persisten PID como prueba de actividad. Los estados de procesos se reconstruyen desde procesos hijos supervisados al iniciar Lynko.
 

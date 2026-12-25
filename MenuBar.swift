@@ -207,22 +207,54 @@ final class Delegate:NSObject,NSApplicationDelegate,NSMenuDelegate,NSWindowDeleg
     func applicationShouldTerminate(_ sender:NSApplication) -> NSApplication.TerminateReply {
         if quitting { return .terminateNow }
         quitting = true
-        polling?.invalidate()
-        updateTimer?.invalidate()
         var phpShutdownComplete = false
         model.stopPHP { phpShutdownComplete = true }
         for key in Array(tools.tasks.keys) { tools.stop(key) }
-        tools.debugger("stop")
-        mail_stop()
 
         let deadline = ProcessInfo.processInfo.systemUptime + 35
         func waitForServices() {
+            for key in ["mysql","postgres","redis"] where tools.active(key) && !tools.stopping.contains(key) {
+                tools.stop(key)
+            }
             let active = tools.tasks.values.filter { $0.isRunning }
-            if active.isEmpty && phpShutdownComplete {
+            if active.isEmpty && phpShutdownComplete, let failure = model.processShutdownError {
+                self.quitting = false
+                model.error = "No se cerró Lynko porque no se pudo confirmar el cierre de los procesos: " + failure
+                sender.reply(toApplicationShouldTerminate:false)
+                return
+            }
+            if active.isEmpty && phpShutdownComplete && model.processShutdownError == nil {
+                tools.debugger("stop")
+                mail_stop()
+                polling?.invalidate()
+                updateTimer?.invalidate()
                 sender.reply(toApplicationShouldTerminate:true)
                 return
             }
             if ProcessInfo.processInfo.systemUptime >= deadline {
+                if let failure = model.processShutdownError {
+                    self.quitting = false
+                    model.error = "No se cerró Lynko porque no se pudo confirmar el cierre de los procesos: " + failure
+                    sender.reply(toApplicationShouldTerminate:false)
+                    return
+                }
+                let initializing = ["mysql","postgres","redis"].first { key in
+                    guard let process = tools.tasks[key], process.isRunning else { return false }
+                    let markerURL = tools.local(key + "/service.pid")
+                    let marker = (try? String(contentsOf:markerURL,encoding:.utf8)) ?? ""
+                    let attributes = try? FileManager.default.attributesOfItem(atPath:markerURL.path)
+                    let modified = attributes?[.modificationDate] as? Date
+                    let started = tools.startedAt[key] ?? .distantFuture
+                    let settled = modified.map { $0.timeIntervalSince(started) >= -1 && Date().timeIntervalSince($0) >= 1 } ?? false
+                    guard marker == String(process.processIdentifier), settled else { return true }
+                    return false
+                }
+                if let initializing {
+                    self.quitting = false
+                    model.error = "No se cerró Lynko: " + initializing + " sigue en inicialización. Espera a que termine y vuelve a intentarlo."
+                    sender.reply(toApplicationShouldTerminate:false)
+                    return
+                }
                 for (key,process) in tools.tasks {
                     guard process.isRunning, tools.tasks[key] === process else { continue }
                     let pid = process.processIdentifier
@@ -232,6 +264,10 @@ final class Delegate:NSObject,NSApplicationDelegate,NSMenuDelegate,NSWindowDeleg
                         _ = Darwin.kill(pid,SIGKILL)
                     }
                 }
+                tools.debugger("stop")
+                mail_stop()
+                polling?.invalidate()
+                updateTimer?.invalidate()
                 DispatchQueue.main.asyncAfter(deadline:.now()+0.25) {
                     sender.reply(toApplicationShouldTerminate:true)
                 }

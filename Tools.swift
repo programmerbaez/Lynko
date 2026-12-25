@@ -44,6 +44,11 @@ final class Tools: ObservableObject {
     @Published private(set) var healthStates = [String:String]()
     var stopping = Set<String>()
     private var launchSpecs = [String:(executable:String,arguments:[String],directory:String)]()
+    private var longRunning = Set<String>()
+    private func isLongRunning(_ key:String,_ arguments:[String]) -> Bool {
+        if ["mysql","postgres","redis","https"].contains(key) || key.hasPrefix("tunnel-") { return true }
+        return key.hasPrefix("node-") && arguments.contains("dev")
+    }
     func log(_ key:String) -> URL { local("tool-" + key + ".log") }
     func active(_ key:String) -> Bool { tasks[key]?.isRunning == true }
     func state(_ key:String) -> String {
@@ -107,13 +112,15 @@ final class Tools: ObservableObject {
     func refresh() {
         tick += 1
         let snapshot = tasks
+        let previous = healthStates
         DispatchQueue.global(qos:.utility).async {
             var values = [String:(Process,String)]()
             for (key,process) in snapshot {
                 let state:String
                 if !process.isRunning { state = "stopped" }
                 else if ["mysql","postgres","redis","https"].contains(key) {
-                    state = self.health(key,process) ? "healthy" : "degraded"
+                    if self.health(key,process) { state = "healthy" }
+                    else { state = ["healthy","degraded"].contains(previous[key] ?? "") ? "degraded" : "starting" }
                 } else { state = "running" }
                 values[key] = (process,state)
             }
@@ -168,6 +175,8 @@ final class Tools: ObservableObject {
             }
             try proc.run()
             launchSpecs[key] = (exe,args,path)
+            if isLongRunning(key,args) { longRunning.insert(key) }
+            else { longRunning.remove(key) }
             tasks[key] = proc
             startedAt[key] = Date()
             lastErrors.removeValue(forKey:key)
@@ -182,23 +191,55 @@ final class Tools: ObservableObject {
     }
     func stop(_ key:String) {
         guard let process = tasks[key], process.isRunning, !stopping.contains(key) else { return }
+        if ["mysql","postgres","redis"].contains(key) {
+            let marker = local(key + "/service.pid")
+            let owner = (try? String(contentsOf:marker,encoding:.utf8)) ?? ""
+            let attributes = try? FileManager.default.attributesOfItem(atPath:marker.path)
+            let modified = attributes?[.modificationDate] as? Date
+            let started = startedAt[key] ?? .distantFuture
+            let settled = modified.map { $0.timeIntervalSince(started) >= -1 && Date().timeIntervalSince($0) >= 1 } ?? false
+            guard owner == String(process.processIdentifier), settled else {
+                status = "No se detendrá " + key + " hasta confirmar que terminó su inicialización."
+                return
+            }
+        }
         stopping.insert(key)
         healthStates[key] = "stopping"
         let pid = process.processIdentifier
+        guard process.isRunning, tasks[key] === process else {
+            stopping.remove(key)
+            healthStates.removeValue(forKey:key)
+            return
+        }
         let ownsGroup = getpgid(pid) == pid
-        if ownsGroup { _ = Darwin.kill(-pid,SIGTERM) } else { process.terminate() }
-        DispatchQueue.main.asyncAfter(deadline:.now()+2) { [weak self,weak process] in
+        if ownsGroup && process.isRunning && tasks[key] === process && getpgid(pid) == pid {
+            _ = Darwin.kill(-pid,SIGTERM)
+        } else if process.isRunning && tasks[key] === process {
+            process.terminate()
+        } else {
+            stopping.remove(key)
+            healthStates.removeValue(forKey:key)
+            return
+        }
+        DispatchQueue.main.asyncAfter(deadline:.now()+stopGrace(key)) { [weak self,weak process] in
             guard let self, let process, process.isRunning,
                   process.processIdentifier == pid, self.tasks[key] === process else { return }
             if ownsGroup && getpgid(pid) == pid { _ = Darwin.kill(-pid,SIGKILL) }
             else { _ = Darwin.kill(pid,SIGKILL) }
         }
     }
+    private func stopGrace(_ key:String) -> TimeInterval {
+        if ["mysql","postgres","redis"].contains(key) { return 30 }
+        if key == "https" { return 5 }
+        return 2
+    }
     func restart(_ key:String) {
         guard let spec = launchSpecs[key] else { status = "No hay una orden de reinicio registrada para " + key; return }
         guard active(key) else { start(key,spec.executable,spec.arguments,spec.directory); return }
+        guard !stopping.contains(key) else { status = key + " ya se está deteniendo."; return }
         stop(key)
-        DispatchQueue.main.asyncAfter(deadline:.now()+2.3) {
+        guard stopping.contains(key) else { return }
+        DispatchQueue.main.asyncAfter(deadline:.now()+stopGrace(key)+0.3) {
             guard !self.active(key) else {
                 self.status = "El proceso " + key + " no terminó; no se iniciará otra instancia."
                 return
@@ -218,7 +259,13 @@ final class Tools: ObservableObject {
                 if ["admin","runtime","llavero"].contains(key) { return true }
                 if ["mysql","postgres","redis"].contains(key), let p = self.tasks[key] {
                     let marker = local(key + "/service.pid")
-                    return (try? String(contentsOf:marker,encoding:.utf8)) != String(p.processIdentifier)
+                    let owner = (try? String(contentsOf:marker,encoding:.utf8)) ?? ""
+                    let attributes = try? FileManager.default.attributesOfItem(atPath:marker.path)
+                    let modified = attributes?[.modificationDate] as? Date
+                    let started = self.startedAt[key] ?? .distantFuture
+                    let settled = modified.map { $0.timeIntervalSince(started) >= -1 && Date().timeIntervalSince($0) >= 1 } ?? false
+                    guard owner == String(p.processIdentifier), settled else { return true }
+                    return false
                 }
                 return false
             }
@@ -229,7 +276,12 @@ final class Tools: ObservableObject {
                     if !self.stopping.contains(key) { self.stop(key) }
                 }
                 model.stopPHP {
-                    self.awaitExit(ProcessInfo.processInfo.systemUptime + 30,progress,completion)
+                    if let failure = model.processShutdownError {
+                        self.updating = false
+                        completion("No se pudieron detener los procesos PHP: " + failure)
+                        return
+                    }
+                    self.awaitExit(ProcessInfo.processInfo.systemUptime + 40,progress,completion)
                 }
                 return
             }
