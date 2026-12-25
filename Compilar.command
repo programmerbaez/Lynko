@@ -23,7 +23,7 @@ cargo test --locked
 cargo build --release --locked --target "$target"
 lib="$CARGO_TARGET_DIR/$target/release/liblynko.a"
 test -s "$lib"
-xcrun lipo -verify_arch "$arch" "$lib"
+xcrun lipo "$lib" -verify_arch "$arch"
 symbols=$(xcrun nm -gU "$lib")
 # Check every declaration in the FFI header before invoking Swift's linker.
 while IFS= read -r symbol; do
