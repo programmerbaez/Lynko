@@ -340,7 +340,7 @@ final class PersistenceStore {
         try? fm.removeItem(at: URL(fileURLWithPath: databaseURL.path + "-shm"))
         let staged = dataDir.appendingPathComponent(".restore-\(UUID().uuidString).sqlite")
         try fm.copyItem(at: backup, to: staged)
-        try fm.replaceItemAt(databaseURL, withItemAt: staged, backupItemName: nil, options: [])
+        _ = try fm.replaceItemAt(databaseURL, withItemAt: staged, backupItemName: nil, options: [])
         try open()
         record(level: "warning", component: "backup", operation: "restore", message: "Base restaurada; copia previa conservada.")
     }
