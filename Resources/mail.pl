@@ -1,5 +1,6 @@
 use strict;
 use warnings;
+use Cwd qw(abs_path);
 use utf8;
 use JSON::PP;
 use MIME::Base64 qw(decode_base64);
@@ -43,10 +44,16 @@ sub param {
 }
 sub read_file {
     my ($path,$max)=@_;
-    return undef if -l $path || !-f $path || $path !~ /\.eml$/i;
-    open(my $f,'<:raw',$path) or return undef;
+    return undef if !defined($path) || -l $path || !-f $path || $path !~ /\.eml$/i;
+    my $root=abs_path($ENV{FARO_MAIL_ROOT}//'') or return undef;
+    my $real=abs_path($path) or return undef;
+    return undef unless index($real,$root.'/')==0;
+    my $size=-s $real;
+    return undef unless defined($size) && $size>=0 && $size<=$max;
+    open(my $f,'<:raw',$real) or return undef;
     my $bytes='';
-    read($f,$bytes,$max);
+    my $read=read($f,$bytes,$max+1);
+    return undef unless defined($read) && $read<=$max;
     return $bytes;
 }
 use Digest::SHA qw(sha256_hex);
