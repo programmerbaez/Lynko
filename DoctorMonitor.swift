@@ -68,7 +68,8 @@ enum LynkoDoctorEngine {
         } catch { return nil }
     }
     private static func executable(_ name: String) -> String? {
-        let candidates = ["/opt/local/bin/\(name)", "/opt/local/sbin/\(name)", "/usr/local/bin/\(name)", "/usr/bin/\(name)", "/bin/\(name)"]
+        let home = NSHomeDirectory()
+        let candidates = [home + "/.cargo/bin/\(name)", "/opt/local/bin/\(name)", "/opt/local/sbin/\(name)", "/opt/homebrew/bin/\(name)", "/usr/local/bin/\(name)", "/usr/bin/\(name)", "/bin/\(name)"]
         return candidates.first { FileManager.default.isExecutableFile(atPath: $0) }
     }
     private static func finding(_ id: String, _ name: String, _ state: DoctorState, _ severity: String, _ detail: String, _ evidence: String = "", _ cause: String = "", _ remedy: String = "") -> DoctorFinding {
@@ -79,7 +80,7 @@ enum LynkoDoctorEngine {
         var result = [DoctorFinding]()
         let version = ProcessInfo.processInfo.operatingSystemVersion
         let mac = "\(version.majorVersion).\(version.minorVersion).\(version.patchVersion)"
-        result.append(finding("macos", "Versión de macOS", version.majorVersion == 12 && version.minorVersion >= 7 ? .ok : .warning, "Media", "macOS \(mac)", "Objetivo mínimo: 12.7.6", "Versión distinta de la plataforma validada.", "Usa macOS 12.7.6 o posterior."))
+        result.append(finding("macos", "Versión de macOS", (version.majorVersion > 12 || (version.majorVersion == 12 && (version.minorVersion > 7 || (version.minorVersion == 7 && version.patchVersion >= 6)))) ? .ok : .warning, "Media", "macOS \(mac)", "Objetivo mínimo: 12.7.6", "Versión distinta de la plataforma validada.", "Usa macOS 12.7.6 o posterior."))
         let arch = hostArchitecture()
         result.append(finding("arch", "Arquitectura", arch == "x86_64" || arch == "arm64" ? .ok : .warning, "Media", arch, "Arquitectura del proceso Lynko", "", "Usa una arquitectura admitida por la compilación."))
         if let attrs = try? fm.attributesOfFileSystem(forPath: dataDir.path), let free = attrs[.systemFreeSize] as? NSNumber {
@@ -115,7 +116,8 @@ enum LynkoDoctorEngine {
         result.append(finding("certs", "Certificados del sistema", cert ? .ok : .warning, "Media", cert ? "Se encontró un almacén CA conocido." : "No se encontró un almacén CA en rutas conocidas.", "", "Ruta CA ausente o personalizada.", "Verifica el almacén de certificados de macOS y el runtime."))
         let hosts = (try? String(contentsOfFile: "/etc/hosts", encoding: .utf8)) ?? ""
         result.append(finding("hosts", "Archivo hosts", hosts.isEmpty ? .warning : .ok, "Baja", hosts.isEmpty ? "No se pudo leer /etc/hosts." : "Archivo legible (\(hosts.count) caracteres).", "/etc/hosts", "Permisos de lectura restringidos.", "Revisa el archivo manualmente; Doctor no lo modifica."))
-        let active = tools.tasks.values.filter { $0.isRunning }.count + model.processes.filter { !["failed","stopped"].contains($0.state) }.count
+        let activePIDs = Set(tools.tasks.values.filter { $0.isRunning }.map { $0.processIdentifier } + model.processes.filter { !["failed","stopped"].contains($0.state) }.map { Int32($0.pid) })
+        let active = activePIDs.count
         result.append(finding("services", "Servicios administrados", .ok, "Baja", "\(active) procesos activos registrados por los supervisores.", "Supervisor Swift y Process Manager Rust", "", "Consulta Servicios para ver cada proceso."))
         result.append(finding("projects", "Configuración de proyectos", model.sites.allSatisfy { fm.fileExists(atPath: $0.root + "/artisan") } ? .ok : .warning, "Media", "\(model.sites.count) proyectos registrados.", "Se verifica la presencia de artisan; no se ejecutan comandos del proyecto.", "Una ruta puede haberse movido o eliminado.", "Abre Sitios y corrige la ruta del proyecto."))
         let db = dataDir.appendingPathComponent("lynko.sqlite")
