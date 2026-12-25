@@ -82,7 +82,7 @@ enum PHPResolver {
                 DispatchQueue.main.async { completion(result) }
             } catch {
                 let detail = (error as? URLError)?.code == .timedOut ? "La comprobación de PHP tardó demasiado. Revisa que el ejecutable configurado responda y vuelve a intentarlo." : error.localizedDescription
-                let result = PHPResolution(path:"",message:"No se pudo comprobar PHP. " + detail)
+                let result = PHPResolution(path:"",message:"No se pudo comprobar PHP. " + detail,version:nil)
                 DispatchQueue.main.async { completion(result) }
             }
         }
