@@ -1,8 +1,8 @@
 <img src="Resources/LynkoMark.png" width="100" alt="Lynko">
 
-# Lynko 1.2.0 para macOS
+# Lynko 1.5.0 para macOS
 
-**Local development, simplified.**
+**Local development, simplified.**\n\n## Lynko Doctor y Monitor (1.5.0)\n\nLa sección Doctor y Monitor reúne comprobaciones de solo lectura para el sistema y cada proyecto Laravel, métricas por PID supervisado y consulta de registros recientes. Las comprobaciones se ejecutan localmente y bajo demanda; los informes se guardan solo cuando eliges una ubicación. No se ejecutan migraciones, instalaciones ni reparaciones automáticas. El visor limita la lectura a los últimos 256 KiB de cada archivo. Los procesos que desaparecen durante la medición se muestran como no disponibles.\n
 
 **Migración de identidad (1.2.0, build 20).** Cierra Lynko/Faro con ⌘Q y detén todos sus servicios antes de compilar. En el primer inicio, Lynko traslada la carpeta histórica completa a `~/Library/Application Support/Lynko` y utiliza el identificador `dev.baez.Lynko`. Conserva un enlace simbólico histórico para rutas absolutas existentes y copia las preferencias sin sobrescribir valores nuevos. No ejecutes ambas versiones simultáneamente. Consulta [la guía de migración](docs/IDENTITY-MIGRATION.md) antes de abrir esta compilación.
 
