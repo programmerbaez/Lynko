@@ -71,6 +71,7 @@ extension Model {
             DispatchQueue.main.async {
                 self.running.removeAll()
                 self.phpPaths.removeAll()
+                self.phpVersions.removeAll()
                 self.processes = []
                 if !failure.isEmpty { self.error = "Cierre de procesos: " + failure }
                 completion?()
