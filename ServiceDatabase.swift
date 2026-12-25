@@ -355,7 +355,27 @@ struct ServiceHub: View {
                 }
             }
             HStack {
+                Button("Crear respaldo") {
+                    guard !selectedProject.isEmpty, !profile.database.isEmpty else {
+                        notice = "Selecciona un proyecto y escribe el nombre de su base de datos."
+                        return
+                    }
+                    guard profile.engine != .redis else {
+                        notice = "Redis no se exporta como SQL desde esta acción."
+                        return
+                    }
+                    let key = profile.engine == .mysql ? "mysql" : "postgres"
+                    guard tools.health(key) else {
+                        notice = "El servicio no está saludable. Inícialo y comprueba la conexión antes del respaldo."
+                        return
+                    }
+                    guard !tools.active("db-backup") else { notice = "Ya hay un respaldo en curso."; return }
+                    tools.script("db-backup", "database.sh", ["backup", profile.engine.rawValue, profile.database, selectedProject])
+                    notice = "Respaldo iniciado. Consulta Registros; al terminar, actualiza el catálogo."
+                }.disabled(tools.active("db-backup") || model.sites.isEmpty)
+                Button("Actualizar lista") { reloadBackups() }
                 Button("Validar respaldo SQL…") { validateExternalBackup() }
+                Button("Registro") { tools.selectedLog = "db-backup" }
                 Button("Abrir carpeta") {
                     try? fm.createDirectory(at: DatabaseBackupRecord.folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
                     NSWorkspace.shared.open(DatabaseBackupRecord.folder)
