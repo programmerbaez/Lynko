@@ -47,6 +47,7 @@ final class Tools: ObservableObject {
     func log(_ key:String) -> URL { local("tool-" + key + ".log") }
     func active(_ key:String) -> Bool { tasks[key]?.isRunning == true }
     func state(_ key:String) -> String {
+        if stopping.contains(key) { return "stopping" }
         guard active(key) else { return lastErrors[key] == nil ? "stopped" : "failed" }
         return healthStates[key] ?? "running"
     }
@@ -97,7 +98,7 @@ final class Tools: ObservableObject {
         case "postgres": return probe(15432) != nil
         case "redis":
             let password = (try? String(contentsOf:local("redis/password"),encoding:.utf8))?.trimmingCharacters(in:.whitespacesAndNewlines) ?? ""
-            let request = password.isEmpty ? "PING\\r\\n" : "AUTH \\(password)\\r\\nPING\\r\\n"
+            let request = password.isEmpty ? "PING\r\n" : "AUTH \(password)\r\nPING\r\n"
             return (probe(16379,request) ?? "").contains("PONG")
         case "https": return probe(18443) != nil
         default: return true
@@ -125,6 +126,7 @@ final class Tools: ObservableObject {
     }
     func start(_ key:String,_ exe:String,_ args:[String],_ path:String = dataDir.path) {
         guard !updating else { return }
+        if stopping.contains(key) { status = "Espera a que termine " + key; return }
         if let existing = tasks[key], existing.isRunning { status = "Ya está activo " + key; return }
         tasks.removeValue(forKey:key)
         stopping.remove(key)
@@ -158,7 +160,7 @@ final class Tools: ObservableObject {
                     let requested = owner.stopping.remove(key) != nil
                     owner.lastExitCodes[key] = Int32(finished.terminationStatus)
                     if !requested && finished.terminationStatus != 0 {
-                        owner.lastErrors[key] = "Terminó con código \\(finished.terminationStatus)"
+                        owner.lastErrors[key] = "Terminó con código \(finished.terminationStatus)"
                     } else if requested { owner.lastErrors.removeValue(forKey:key) }
                     owner.status = key + (requested ? " detenido" : " finalizó con código \(finished.terminationStatus)")
                     try? outputHandle.close()
@@ -179,8 +181,9 @@ final class Tools: ObservableObject {
         }
     }
     func stop(_ key:String) {
-        guard let process = tasks[key], process.isRunning else { return }
+        guard let process = tasks[key], process.isRunning, !stopping.contains(key) else { return }
         stopping.insert(key)
+        healthStates[key] = "stopping"
         let pid = process.processIdentifier
         let ownsGroup = getpgid(pid) == pid
         if ownsGroup { _ = Darwin.kill(-pid,SIGTERM) } else { process.terminate() }
@@ -279,7 +282,7 @@ final class Tools: ObservableObject {
         if add {
             guard let content = try? String(contentsOfFile:"/etc/hosts",encoding:.utf8) else { status = "No se pudo leer hosts"; return }
             guard !content.contains(name) else { status = "El dominio ya figura en hosts"; return }
-            admin("printf '\\n127.0.0.1 \(name) \(marker)\\n' >> /etc/hosts","Agregar dominio local")
+            admin("printf '\n127.0.0.1 \(name) \(marker)\n' >> /etc/hosts","Agregar dominio local")
         } else {
             let literal = name.replacingOccurrences(of:".",with:"[.]")
             admin("/usr/bin/sed -i '' '/^127[.]0[.]0[.]1 \(literal) \(marker)$/d' /etc/hosts","Retirar únicamente la entrada de Lynko")

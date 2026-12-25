@@ -223,10 +223,14 @@ final class Delegate:NSObject,NSApplicationDelegate,NSMenuDelegate,NSWindowDeleg
                 return
             }
             if ProcessInfo.processInfo.systemUptime >= deadline {
-                for process in active {
+                for (key,process) in tools.tasks {
+                    guard process.isRunning, tools.tasks[key] === process else { continue }
                     let pid = process.processIdentifier
-                    if getpgid(pid) == pid { _ = Darwin.kill(-pid,SIGKILL) }
-                    else { _ = Darwin.kill(pid,SIGKILL) }
+                    if getpgid(pid) == pid, process.isRunning, tools.tasks[key] === process {
+                        _ = Darwin.kill(-pid,SIGKILL)
+                    } else if process.isRunning, tools.tasks[key] === process {
+                        _ = Darwin.kill(pid,SIGKILL)
+                    }
                 }
                 DispatchQueue.main.asyncAfter(deadline:.now()+0.25) {
                     sender.reply(toApplicationShouldTerminate:true)
@@ -334,7 +338,10 @@ final class Delegate:NSObject,NSApplicationDelegate,NSMenuDelegate,NSWindowDeleg
                 self?.tools.selectedLog = key
                 self?.show(key == "https" ? 7 : 3)
             }
-            item.image = dot(tools.active(key) ? .systemGreen : .systemGray)
+            let state = tools.state(key)
+            let color:NSColor = state == "healthy" || state == "running" ? .systemGreen :
+                (state == "degraded" || state == "stopping" || state == "starting" || state == "failed" ? .systemOrange : .systemGray)
+            item.image = dot(color)
         }
     }
     func menuNeedsUpdate(_ menu:NSMenu) {

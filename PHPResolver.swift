@@ -41,8 +41,17 @@ enum PHPResolver {
                 while task.isRunning && ProcessInfo.processInfo.systemUptime < grace {
                     Thread.sleep(forTimeInterval:0.025)
                 }
-                if task.isRunning { _ = Darwin.kill(task.processIdentifier,SIGKILL) }
-                task.waitUntilExit()
+                if task.isRunning {
+                    let pid = task.processIdentifier
+                    _ = Darwin.kill(pid,SIGKILL)
+                    let forcedDeadline = ProcessInfo.processInfo.systemUptime + 1
+                    while task.isRunning && ProcessInfo.processInfo.systemUptime < forcedDeadline {
+                        Thread.sleep(forTimeInterval:0.025)
+                    }
+                    if task.isRunning {
+                        throw NSError(domain:"Lynko",code:Int(ETIMEDOUT),userInfo:[NSLocalizedDescriptionKey:"No se pudo confirmar el cierre del resolvedor PHP."])
+                    }
+                }
                 throw URLError(.timedOut)
             }
             Thread.sleep(forTimeInterval:0.025)

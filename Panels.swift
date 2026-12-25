@@ -63,7 +63,7 @@ struct ExtraPanels: View {
                         Text("PID " + String(process.processIdentifier))
                     }
                     if let started = tools.startedAt[key] {
-                        Text("\\(Int(Date().timeIntervalSince(started))) s")
+                        Text("\(Int(Date().timeIntervalSince(started))) s")
                     }
                 }.font(DS.TypeStyle.meta).foregroundColor(.secondary)
                 if let failure = tools.lastErrors[key] { Text(failure).font(DS.TypeStyle.meta).foregroundColor(.orange) }
@@ -99,6 +99,7 @@ struct ExtraPanels: View {
                         }.disabled(tools.active(key))
                     }
                     Button("Detener") { tools.stop(key) }.disabled(!tools.active(key))
+                    Button("Reiniciar") { tools.restart(key) }.disabled(!tools.active(key))
                     Button("Salida") { tools.selectedLog = key }
                 }
             }
@@ -114,6 +115,7 @@ struct ExtraPanels: View {
                 Button(tools.active("https") ? "Detener HTTPS" : "Iniciar HTTPS") {
                     if tools.active("https") { tools.stop("https") } else { tools.proxy(model.sites) }
                 }
+                Button("Reiniciar HTTPS") { tools.restart("https") }.disabled(!tools.active("https"))
                 Button("Confiar en la raíz…") { tools.trust() }
             }
             ForEach(model.sites) { s in
@@ -184,6 +186,7 @@ struct ExtraPanels: View {
             }
             HStack {
                 Button(tools.listening ? "Escuchando en 9003" : "Escuchar") { tools.debugger("listen") }.disabled(tools.listening)
+                Button("Detener escucha") { tools.debugger("stop") }.disabled(!tools.listening)
                 Button("Archivo PHP…") { if let file = choose(false) { source = file } }
                 TextField("Línea",text:$line).frame(width:60)
                 Button("Añadir punto") {

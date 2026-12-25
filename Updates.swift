@@ -42,8 +42,17 @@ private func runUpdater(_ executable:String,_ arguments:[String],timeout:TimeInt
             while process.isRunning && ProcessInfo.processInfo.systemUptime < grace {
                 Thread.sleep(forTimeInterval:0.025)
             }
-            if process.isRunning { _ = Darwin.kill(process.processIdentifier,SIGKILL) }
-            process.waitUntilExit()
+            if process.isRunning {
+                let pid = process.processIdentifier
+                _ = Darwin.kill(pid,SIGKILL)
+                let forcedDeadline = ProcessInfo.processInfo.systemUptime + 1
+                while process.isRunning && ProcessInfo.processInfo.systemUptime < forcedDeadline {
+                    Thread.sleep(forTimeInterval:0.025)
+                }
+                if process.isRunning {
+                    throw NSError(domain:"Lynko",code:Int(ETIMEDOUT),userInfo:[NSLocalizedDescriptionKey:"No se pudo confirmar el cierre del actualizador."])
+                }
+            }
             throw URLError(.timedOut)
         }
         Thread.sleep(forTimeInterval:0.025)

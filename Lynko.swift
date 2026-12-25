@@ -382,7 +382,7 @@ struct Dashboard: View {
             VStack(alignment:.leading,spacing:2) {
                 Text(site.name).lineLimit(1).help(site.root)
                 if let process {
-                    Text("PID \\(process.pid) · \\(process.state) · \\(Int(process.uptime)) s")
+                    Text("PID \(process.pid) · \(process.state) · \(Int(process.uptime)) s")
                         .font(DS.TypeStyle.meta).foregroundColor(process.state == "healthy" ? .secondary : .orange)
                 }
             }
@@ -483,7 +483,7 @@ struct Dashboard: View {
                 Text(s.name).font(DS.TypeStyle.section)
                 Text(s.root).font(DS.TypeStyle.mono).foregroundColor(.secondary).textSelection(.enabled)
                 if let managed {
-                    Label("PID \\(managed.pid) · \\(managed.state) · \\(Int(managed.uptime)) s",
+                    Label("PID \(managed.pid) · \(managed.state) · \(Int(managed.uptime)) s",
                           systemImage:managed.state == "healthy" || managed.state == "running" ? "checkmark.circle" : "exclamationmark.triangle")
                         .font(DS.TypeStyle.meta)
                     if let reason = managed.lastError { Text(reason).font(DS.TypeStyle.meta).foregroundColor(.orange) }

@@ -254,7 +254,10 @@ pub fn stop(port: u16) -> Result<bool, String> {
     }
 }
 pub fn shutdown() -> Vec<String> {
-    let ports:Vec<u16>=JOBS.lock().map(|jobs|jobs.iter().map(|job|job.port).collect()).unwrap_or_default();
+    let ports:Vec<u16>=match JOBS.lock() {
+        Ok(jobs)=>jobs.iter().map(|job|job.port).collect(),
+        Err(_)=>return vec!["No se pudo bloquear el administrador de procesos".into()],
+    };
     let workers:Vec<_>=ports.into_iter().map(|port|thread::spawn(move || (port,stop(port)))).collect();
     let mut errors=Vec::new();
     for worker in workers {
