@@ -140,6 +140,29 @@ enum ServiceInspector {
     }
 }
 
+enum ProjectDatabaseEngine: String, CaseIterable, Identifiable, Codable {
+    case mysql, postgres, redis
+    var id: String { rawValue }
+    var label: String { self == .mysql ? "MySQL / MariaDB" : (self == .postgres ? "PostgreSQL" : "Redis") }
+    var defaultPort: String { self == .mysql ? "13306" : (self == .postgres ? "15432" : "16379") }
+}
+struct ProjectDatabaseProfile: Codable {
+    var engine: ProjectDatabaseEngine = .mysql
+    var database = ""
+    var username = ""
+    var host = "127.0.0.1"
+    var port = "13306"
+    static func key(_ id: String) -> String { "database.profile." + id }
+    static func load(_ id: String) -> ProjectDatabaseProfile {
+        guard let data = UserDefaults.standard.data(forKey: key(id)),
+              let value = try? JSONDecoder().decode(Self.self, from: data) else { return Self() }
+        return value
+    }
+    func save(_ id: String) throws {
+        UserDefaults.standard.set(try JSONEncoder().encode(self), forKey: Self.key(id))
+    }
+}
+
 struct DatabaseBackupRecord: Codable, Identifiable {
     let id: UUID
     let filename: String
@@ -213,7 +236,12 @@ struct ServiceHub: View {
             backupPanel
         }.panel()
         .onAppear { selectedProject = model.sites.first?.id ?? ""; refresh(); reloadBackups() }
-        .onChange(of: model.sites.map { $0.id }) { _ in if !model.sites.contains(where: { $0.id == selectedProject }) { selectedProject = model.sites.first?.id ?? "" } }
+        .onChange(of: selectedProject) { value in
+            if !value.isEmpty { profile = ProjectDatabaseProfile.load(value) }
+        }
+        .onChange(of: model.sites.map { $0.id }) { _ in
+            if !model.sites.contains(where: { $0.id == selectedProject }) { selectedProject = model.sites.first?.id ?? "" }
+        }
     }
 
     private func refresh() {
@@ -281,6 +309,34 @@ struct ServiceHub: View {
                 Picker("Proyecto", selection: $selectedProject) {
                     ForEach(model.sites) { Text($0.name).tag($0.id) }
                 }.frame(maxWidth: 320)
+                Group {
+                    Picker("Motor", selection: $profile.engine) {
+                        ForEach(ProjectDatabaseEngine.allCases) { Text($0.label).tag($0) }
+                    }.frame(maxWidth: 320)
+                    TextField("Base de datos", text: $profile.database)
+                    TextField("Usuario", text: $profile.username)
+                    TextField("Host", text: $profile.host)
+                    TextField("Puerto", text: $profile.port)
+                }
+                .onChange(of: profile.engine) { value in profile.port = value.defaultPort }
+                HStack {
+                    Button("Guardar asociación") {
+                        do {
+                            guard !selectedProject.isEmpty,
+                                  profile.host.range(of: "^[A-Za-z0-9.:-]+$", options: .regularExpression) != nil,
+                                  Int(profile.port).map({ $0 > 0 && $0 < 65536 }) == true,
+                                  profile.database.range(of: "^[A-Za-z0-9_]+$", options: .regularExpression) != nil || profile.database.isEmpty,
+                                  profile.username.range(of: "^[A-Za-z0-9_]+$", options: .regularExpression) != nil || profile.username.isEmpty else {
+                                notice = "Revisa host, puerto, nombre de base de datos y usuario."
+                                return
+                            }
+                            try profile.save(selectedProject)
+                            notice = "Asociación guardada sin modificar el .env ni almacenar contraseñas."
+                        } catch { notice = error.localizedDescription }
+                    }
+                    Text("Solo metadatos de conexión; las credenciales no se guardan aquí.")
+                        .font(DS.TypeStyle.meta).foregroundColor(.secondary)
+                }
             }
             if backups.isEmpty {
                 Text("Todavía no hay respaldos SQL registrados.").foregroundColor(.secondary)
