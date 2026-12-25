@@ -337,7 +337,7 @@ final class LynkoKeychain {
         for service in ["mysql", "postgres", "redis"] {
             let env = root.appendingPathComponent(service).appendingPathComponent("laravel.env")
             guard let text = try? String(contentsOf: env, encoding: .utf8) else { continue }
-            for line in text.split(whereSeparator: \\.isNewline) {
+            for line in text.split(whereSeparator: \.isNewline) {
                 let pair = line.split(separator: "=", maxSplits: 1)
                 guard pair.count == 2, pair[0].hasSuffix("_PASSWORD") else { continue }
                 let account = service + ".laravel-password"
@@ -372,13 +372,25 @@ enum LynkoLog {
 enum LynkoSecurityAudit {
     static func inspect() -> [String] {
         var findings = [String]()
-        for url in [dataDir, inbox, dataDir.appendingPathComponent("Runtimes"),
-                    dataDir.appendingPathComponent("mysql"), dataDir.appendingPathComponent("postgres"),
-                    dataDir.appendingPathComponent("redis")] where fm.fileExists(atPath: url.path) {
+        let checked = [dataDir, inbox, dataDir.appendingPathComponent("lynko.sqlite"), settings,
+                       dataDir.appendingPathComponent("Runtimes"),
+                       dataDir.appendingPathComponent("mysql"), dataDir.appendingPathComponent("postgres"),
+                       dataDir.appendingPathComponent("redis"),
+                       dataDir.appendingPathComponent("mysql/password"), dataDir.appendingPathComponent("mysql/admin"),
+                       dataDir.appendingPathComponent("postgres/password"), dataDir.appendingPathComponent("redis/password"),
+                       dataDir.appendingPathComponent("mysql/laravel.env"), dataDir.appendingPathComponent("postgres/laravel.env"),
+                       dataDir.appendingPathComponent("redis/laravel.env")]
+        for url in checked where fm.fileExists(atPath: url.path) {
             if let attributes = try? fm.attributesOfItem(atPath: url.path),
                let permissions = attributes[.posixPermissions] as? NSNumber,
                permissions.intValue & 0o077 != 0 {
-                findings.append("Permisos amplios: \(url.lastPathComponent)")
+                findings.append("Permisos amplios: " + url.lastPathComponent)
+            }
+        }
+        for relative in ["mysql/password", "mysql/admin", "postgres/password", "redis/password",
+                        "mysql/laravel.env", "postgres/laravel.env", "redis/laravel.env"] {
+            if fm.fileExists(atPath: dataDir.appendingPathComponent(relative).path) {
+                findings.append("Credencial heredada en archivo: " + relative + " (no eliminada)")
             }
         }
         return findings
