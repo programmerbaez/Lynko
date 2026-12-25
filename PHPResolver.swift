@@ -133,6 +133,8 @@ extension Model {
                         owner.phpPaths[port] = result.path
                         if let version = result.version { owner.phpVersions[port] = version }
                     } else {
+                        owner.phpVersions.removeValue(forKey:port)
+                        owner.phpPaths.removeValue(forKey:port)
                         owner.error = current.name + " · " + failure
                         if !queue { owner.startupFailures[current.id] = failure }
                     }
