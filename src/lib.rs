@@ -16,10 +16,19 @@ fn reply(r: Result<(), String>) -> *mut c_char {
         .unwrap()
         .into_raw()
 }
+/// Libera una respuesta asignada por la biblioteca Lynko.
+///
+/// # Safety
+/// `p` debe ser el puntero no nulo devuelto por una función FFI de Lynko
+/// y no debe haberse liberado previamente.
 #[no_mangle]
 pub unsafe extern "C" fn release_reply(p: *mut c_char) {
     drop(CString::from_raw(p))
 }
+/// Inicia el servidor SMTP local.
+///
+/// # Safety
+/// `dir` debe apuntar a una cadena C válida, terminada en NUL y legible.
 #[no_mangle]
 pub unsafe extern "C" fn mail_start(dir: *const c_char, port: u16) -> *mut c_char {
     reply(smtp::start(arg(dir).into(), port).map_err(|e| e.to_string()))
@@ -105,6 +114,11 @@ fn launch(
         kind & 1 == 0,
     )
 }
+/// Inicia un trabajo de proyecto administrado por Lynko.
+///
+/// # Safety
+/// `root`, `php`, `log` y `tools` deben apuntar a cadenas C válidas,
+/// terminadas en NUL y legibles durante esta llamada.
 #[no_mangle]
 pub unsafe extern "C" fn run_job(
     root: *const c_char,

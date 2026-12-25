@@ -1,0 +1,84 @@
+name: Lynko CI
+on:
+  push:
+    branches: [main, "phase/**"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: lynko-ci-${{ github.event.pull_request.head.ref || github.ref_name }}
+  cancel-in-progress: true
+jobs:
+  rust:
+    name: Rust quality
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - name: Validate version source
+        run: test "$(cat VERSION)" = "1.6.0"
+      - run: rustfmt --edition 2021 --check build.rs src/bin/lynko.rs
+      - run: cargo clippy --locked --all-targets -- -D warnings
+      - run: cargo test --locked
+      - run: cargo build --release --locked --all-targets
+      - name: Dependency audit
+        uses: rustsec/audit-check@v2
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+  scripts:
+    name: Shell and Perl
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y shellcheck
+      - name: Shell syntax and static checks
+        run: |
+          find . -type f -name '*.sh' -print0 | xargs -0 -r -n1 bash -n
+          bash -n Compilar.command Empaquetar.command Diagnostico.command
+          find . -type f \( -name '*.sh' -o -name '*.command' \) -print0 | xargs -0 -r shellcheck -x -S error
+      - name: Perl syntax and tests
+        run: |
+          find Resources tests -type f -name '*.pl' -print0 | xargs -0 -r -n1 perl -c
+          perl tests/updates.pl
+      - name: Repository hygiene
+        run: |
+          ! git ls-files | grep -E '(^|/)(\.DS_Store|Compilacion\.log|Diagnostico\.txt|target/|dist/)'
+          ! git grep -nE '(BEGIN (RSA|OPENSSH|EC) PRIVATE KEY|gh[pousr]_[A-Za-z0-9]{20,})' -- ':!*.md'
+  macos:
+    name: Native macOS packaging (not Monterey certification)
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - name: Perl resolver tests (macOS has no bundled PHP CLI)
+        run: perl tests/php-resolver.pl
+      - name: Build and package locally
+        run: bash Empaquetar.command
+      - name: Verify ZIP, manifest and bundle
+        run: |
+          version="$(cat VERSION)"
+          arch="$(uname -m)"
+          archive="dist/Lynko-$version-macOS-$arch.zip"
+          manifest="dist/Lynko-$version-macOS-$arch.manifest.json"
+          test -s "$archive" && test -s "$manifest"
+          unzip -tq "$archive"
+          shasum -a 256 -c "$archive.sha256"
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' dist/Lynko.app/Contents/Info.plist | grep -Fx "$version"
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' dist/Lynko.app/Contents/Info.plist | grep -Fx 'dev.baez.Lynko'
+          lipo -verify_arch "$arch" dist/Lynko.app/Contents/MacOS/Lynko
+          python3 -m json.tool "$manifest" >/dev/null
+          codesign --verify --deep --strict dist/Lynko.app
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Lynko-1.6.0-macos-native-ci
+          path: |
+            dist/Lynko-1.6.0-macOS-*.zip
+            dist/Lynko-1.6.0-macOS-*.sha256
+            dist/Lynko-1.6.0-macOS-*.manifest.json
+          if-no-files-found: error

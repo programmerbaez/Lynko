@@ -1,4 +1,4 @@
-# Registro de cambios
+# Registro de cambios\n\n## 1.6.0 — Automatización, CLI, integración continua y distribución (P07)\n\n- Se centraliza la versión visible de la aplicación en `VERSION` y se valida contra `Info.plist`; build interno incrementado a 24.\n- Se endurece la compilación macOS con comprobaciones de dependencias, Swift, SDK, arquitectura, target mínimo, FFI, recursos, metadatos, Mach-O y firma ad hoc.\n- Se añade CLI Rust inicial de solo lectura: versión, ayuda, Doctor, estado, listado de proyectos/servicios y detección PHP; salida JSON en consultas compatibles. Las acciones start/stop y logs quedan explícitamente fuera del alcance inicial.\n- Se incorpora CI para formato, Clippy, pruebas y build Rust, validaciones Shell/Perl, auditoría de dependencias y compilación del bundle en macOS 14.\n- Se automatiza ZIP, SHA-256 y manifiesto de distribución. No se publican releases automáticamente.\n- Se documentan límites de firma ad hoc, validación Intel/Monterey y el proceso manual de publicación.\n
 
 ## 1.5.0 — Lynko Doctor, Monitor y herramientas profesionales (P06)
 
