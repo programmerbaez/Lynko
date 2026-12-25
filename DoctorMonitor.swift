@@ -6,8 +6,11 @@ import UniformTypeIdentifiers
 private func hostArchitecture() -> String {
     var system = utsname()
     uname(&system)
+    let machineSize = MemoryLayout.size(ofValue: system.machine)
     return withUnsafePointer(to: &system.machine) { pointer in
-        pointer.withMemoryRebound(to: CChar.self, capacity: MemoryLayout.size(ofValue: system.machine)) { String(cString: $0) }
+        pointer.withMemoryRebound(to: CChar.self, capacity: machineSize) {
+            String(cString: $0)
+        }
     }
 }
 
