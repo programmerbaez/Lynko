@@ -29,7 +29,7 @@ Los nombres de preferencias pueden variar y pueden existir claves adicionales. L
 - WAL, foreign_keys, synchronous FULL y busy timeout.
 - Directorio 0700 y archivo 0600.
 - PRAGMA user_version controla esquema; migración inicial en BEGIN IMMEDIATE/COMMIT con rollback.
-- Tablas: projects, project_preferences, runtimes, services, ports, preferences, operations, migration_history y backup_history.
+- Tablas: projects, project_preferences, runtimes, services, ports, preferences, operations, mail_metadata, migration_history y backup_history.
 - Se rechaza una versión de esquema futura.
 - sites.json permanece como espejo compatible; SQLite aún no es la única fuente de verdad.
 
@@ -59,5 +59,5 @@ El flujo existente verifica URL de GitHub Releases, tamaño, SHA-256, Bundle Ide
 
 - macOS 12.7.6+; Intel x86_64 y Apple Silicon según artefactos existentes.
 - Bundle Identifier y rutas históricas sin cambios.
-- Build 19, versión 1.2.0.
+- Esquema SQLite 2; build 19, versión 1.2.0.
 - La compilación y pruebas deben ejecutarse en macOS. No se certifica hasta ejecutar bash Compilar.command, cargo test --locked, bash tests/mail.sh, bash tests/persistence.sh y ensayos de migración/restauración con copias aisladas. Estos runners no se han ejecutado en esta sesión.
