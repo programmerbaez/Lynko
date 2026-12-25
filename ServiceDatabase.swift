@@ -402,7 +402,7 @@ struct ServiceHub: View {
         let panel = NSOpenPanel()
         panel.canChooseDirectories = false
         panel.canChooseFiles = true
-        panel.allowedFileTypes = ["sql", "dump"]
+        panel.allowedContentTypes = [.sql, .data]
         guard panel.runModal() == .OK, let url = panel.url else { return }
         if let error = DatabaseBackupCatalog.validate(url) { notice = error; return }
         notice = "Archivo legible y con estructura SQL básica. Esto no garantiza que el motor pueda restaurarlo; no se ejecutó ninguna importación."
