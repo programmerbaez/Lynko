@@ -46,6 +46,7 @@ jobs:
         run: |
           find Resources tests -type f -name '*.pl' -print0 | xargs -0 -r -n1 perl -c
           perl tests/updates.pl
+          perl tests/php-resolver.pl
       - name: Repository hygiene
         run: |
           ! git ls-files | grep -E '(^|/)(\.DS_Store|Compilacion\.log|Diagnostico\.txt|target/|dist/)'
