@@ -238,11 +238,6 @@ struct DoctorMonitorPanel: View {
         guard let site = model.sites.first(where: { $0.id == selectedProject }) else { return findings }
         return findings + LynkoDoctorEngine.project(site)
     }
-    private var logs: [(String, URL)] {
-        let toolLogs = ["mysql","postgres","redis","https","smtp","db-backup"].map { ($0, tools.log($0)) }
-        let projectLogs = model.sites.map { ($0.name, URL(fileURLWithPath: $0.log)) }
-        return toolLogs + projectLogs
-    }
     var body: some View {
         rootPanel
             .onAppear(perform: handleAppear)
