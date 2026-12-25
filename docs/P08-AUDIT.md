@@ -1,0 +1,58 @@
+# P08 — Registro de auditoría y consolidación
+
+Estado: en curso. Rama de trabajo: `phase/P08-consolidation-lynko-2.0.0`.
+Base: `main` posterior a la integración P07. Esta auditoría no certifica una release.
+
+## Alcance revisado en el repositorio
+
+Se inspeccionaron los manifiestos y el árbol versionado, la compilación y empaquetado, CI, README/CHANGELOG/BUILDING/RELEASE, documentación de procesos y persistencia, actualizador, identidad/migración, capas Swift y Rust, FFI, scripts de servicios, correo, dumps, diagnóstico, CLI y pruebas existentes.
+
+La revisión de código fuente no equivale a ejecutar todos los escenarios en macOS. No se inspeccionaron datos reales del usuario ni se ejecutaron pruebas destructivas.
+
+## Hallazgos confirmados
+
+### P08-001 — Ruta de CLI inconsistente en el empaquetador
+
+P07 movió la CLI a `Lynko.app/Contents/Resources/cli/lynko` para evitar la colisión de nombres en sistemas de archivos macOS que no distinguen mayúsculas. `Compilar.command` y `BUILDING.md` ya utilizaban esa ruta, pero `Empaquetar.command` todavía validaba `Contents/MacOS/lynko`. La compilación podía funcionar mientras el empaquetado fallaba.
+
+Corrección P08: el empaquetador valida la CLI en Resources/cli, comprueba que ambos ejecutables existan y sean distintos, verifica la versión CLI y confirma `CFBundleExecutable=Lynko`. Se añadió `tests/package-layout.sh` y se conectó a CI.
+
+### P08-002 — README con versión anterior
+
+El encabezado del README indicaba 1.5.0 aunque `VERSION` y `Info.plist` identificaban 1.6.0. Corregido a 1.6.0. No se cambia el número de versión durante esta auditoría.
+
+## Riesgos y limitaciones observados que requieren trabajo o validación
+
+- **Supervisión dividida:** Rust supervisa procesos PHP/colas y Swift mantiene procesos auxiliares. La documentación reconoce que aún no existe un único supervisor ni un grafo ejecutable común. Una consolidación completa exige migración incremental y pruebas de ciclo de vida; no se debe hacer como refactor masivo.
+- **Persistencia parcialmente consolidada:** SQLite convive con archivos históricos y UserDefaults que todavía son fuente activa para preferencias existentes. Las credenciales históricas copiadas al Keychain no implican que todos los consumidores ya lean desde Keychain. No se debe borrar el origen ni migrar destructivamente en P08 sin pruebas específicas.
+- **Compatibilidad de servicios:** algunos motores se resuelven en rutas MacPorts/versiones concretas. La disponibilidad de MacPorts y Homebrew no puede darse por garantizada; la instalación limpia sin ambos requiere pruebas por herramienta.
+- **Actualizador:** el flujo valida HTTPS, tamaño, SHA-256, estructura, metadatos, arquitectura y firma local. La firma ad hoc no autentica al editor y el digest publicado junto al artefacto no constituye una firma independiente del manifiesto. No declarar cadena de confianza de publicación.
+- **Procesos y UI:** los supervisores son distintos y algunas lecturas de registros/consultas de diagnóstico ocurren en rutas de interfaz. Se requiere perfilado y prueba de cancelación/respuesta en Monterey Intel antes de afirmar límites de CPU, memoria o ausencia de bloqueos.
+- **Doctor/Monitor:** el muestreo de métricas ejecuta `ps` por PID; los registros limitan lectura a 256 KiB por archivo, pero se requiere medición con múltiples proyectos y archivos grandes.
+- **Accesibilidad:** la revisión estática no certifica VoiceOver, orden real de foco, contraste en todas las vistas ni atajos en cada contexto. Requiere prueba manual en macOS.
+- **Arquitecturas:** el empaquetado construye la arquitectura nativa del equipo. CI moderno no certifica Monterey 12.7.6. ARM64 tampoco debe anunciarse como soporte certificado sin pruebas en hardware y sistema objetivo.
+- **Distribución:** la firma actual es ad hoc; Developer ID y notarización no están configurados. No se genera ni publica una release automáticamente.
+
+## Política de versión
+
+Se conserva `VERSION=1.6.0` y el build existente durante la auditoría. La versión 2.0.0 solo se asignará después de superar los bloqueos, completar pruebas en hardware objetivo y obtener evidencia reproducible. No crear tag ni publicar release sin autorización expresa.
+
+## Pruebas y evidencia
+
+- La compilación y apertura de la app 1.6.0 en macOS Monterey Intel fue confirmada por el mantenedor en la conversación.
+- La corrección de la ruta de empaquetado está cubierta por una prueba estática añadida a CI; requiere ejecución satisfactoria de CI y empaquetado nativo para considerarse validada.
+- Las pruebas de Rust, Shell, Perl, Swift, FFI, persistencia, migración, respaldos y actualizador deben ejecutarse en CI y en macOS según corresponda. No se afirma aquí que escenarios no ejecutados hayan pasado.
+- No se han medido CPU ni memoria en reposo para esta auditoría.
+- No se han ejecutado los escenarios A–F de extremo a extremo en un entorno aislado con runtimes/servicios reales.
+
+## Bloqueos previos a una propuesta de lanzamiento
+
+1. CI completa sin fallos y revisión de todos los cambios P08.
+2. Compilación y empaquetado en Monterey 12.7.6 Intel; abrir, cerrar, reiniciar y probar CLI.
+3. Pruebas de migración/recuperación con copias sintéticas y fallos inducidos, sin datos reales.
+4. Pruebas de actualización y rollback desde paquetes sintéticos y una versión 1.x representativa.
+5. Pruebas de servicios/procesos, puertos ocupados y cierre ordenado.
+6. Perfilado real de CPU/RAM y comprobación de UI sin bloqueos.
+7. Revisión manual de accesibilidad y documentación de limitaciones.
+
+La evaluación ponderada final y la decisión de asignar 2.0.0 quedan pendientes hasta disponer de esta evidencia.
