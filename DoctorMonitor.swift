@@ -195,7 +195,7 @@ struct DoctorMonitorPanel: View {
     @ObservedObject var tools: Tools
     @State private var section = "Doctor"
     @State private var findings = [DoctorFinding]()
-    @State private var selectedProject = ""
+    @State private var selectedProject = "Sistema"
     @State private var busy = false
     @State private var lastRun: Date?
     @State private var metrics = [LynkoProcessMetric]()
@@ -278,7 +278,7 @@ struct DoctorMonitorPanel: View {
                             HStack(alignment: .top, spacing: DS.Space.s) {
                                 Image(systemName: item.symbol).foregroundColor(item.tint).frame(width: 18)
                                 VStack(alignment: .leading, spacing: 2) {
-                                    HStack { Text(item.name).fontWeight(.medium); Spacer(); Text(item.state.rawValue).font(DS.TypeStyle.meta).foregroundColor(item.tint) }
+                                    HStack { Text(item.name).fontWeight(.medium); Text(item.severity).font(DS.TypeStyle.meta).foregroundColor(.secondary); Spacer(); Text(item.state.rawValue).font(DS.TypeStyle.meta).foregroundColor(item.tint) }
                                     Text(item.detail).font(DS.TypeStyle.meta).foregroundColor(.secondary).lineLimit(2)
                                 }
                             }.padding(DS.Space.s).contentShape(Rectangle())
