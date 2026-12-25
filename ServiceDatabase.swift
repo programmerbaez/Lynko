@@ -86,7 +86,8 @@ struct ServiceInspection: Identifiable {
 
 enum ServiceInspector {
     static func find(_ names: [String]) -> String? {
-        let roots = ["/opt/local/bin", "/opt/local/sbin", "/usr/local/bin", "/usr/bin", "/bin"]
+        let roots = ["/opt/local/bin", "/opt/local/sbin", "/opt/local/lib/mysql8/bin",
+                     "/opt/local/lib/postgresql16/bin", "/usr/local/bin", "/usr/bin", "/bin"]
         for root in roots {
             for name in names {
                 let path = URL(fileURLWithPath: root).appendingPathComponent(name).path
@@ -291,7 +292,7 @@ struct ServiceHub: View {
             return
         }
         let script = resources.appendingPathComponent("service.sh").path
-        guard fm.isExecutableFile(atPath: script) else {
+        guard fm.fileExists(atPath: script) else {
             notice = "No se encontró el controlador de servicios incluido. No se inició un proceso alternativo."
             return
         }
