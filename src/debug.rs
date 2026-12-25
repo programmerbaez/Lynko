@@ -1,15 +1,19 @@
 use std::{
     ffi::c_char,
     io::{self, BufRead, BufReader, Read, Write},
-    net::{TcpListener, TcpStream},
+    net::{Shutdown, TcpListener, TcpStream},
     sync::{
+        atomic::{AtomicBool,Ordering},
         mpsc::{self, Receiver, Sender},
         Mutex,
     },
-    thread,
+    thread::{self,JoinHandle},
     time::Duration,
 };
 static CHANNEL: Mutex<Option<Sender<String>>> = Mutex::new(None);
+static STOP: AtomicBool = AtomicBool::new(false);
+static SOCKET: Mutex<Option<TcpStream>> = Mutex::new(None);
+static SERVER: Mutex<Option<JoinHandle<()>>> = Mutex::new(None);
 static VIEW: Mutex<String> = Mutex::new(String::new());
 fn show(s: &str) {
     let mut v = VIEW.lock().unwrap();
@@ -76,23 +80,44 @@ pub unsafe extern "C" fn debug_action(p: *const c_char) -> *mut c_char {
         VIEW.lock().unwrap().clear();
         return super::reply(Ok(()));
     }
+    if a == "stop" {
+        STOP.store(true,Ordering::SeqCst);
+        if let Some(tx)=CHANNEL.lock().unwrap().as_ref() { let _=tx.send("detach".into()); }
+        if let Some(socket)=SOCKET.lock().unwrap().as_ref() { let _=socket.shutdown(Shutdown::Both); }
+        if let Some(handle)=SERVER.lock().unwrap().take() { let _=handle.join(); }
+        return super::reply(Ok(()));
+    }
     if a == "listen" {
         let listener = match TcpListener::bind("127.0.0.1:9003") {
             Ok(l) => l,
             Err(e) => return super::reply(Err(e.to_string())),
         };
-        thread::spawn(move || {
+        if let Err(e)=listener.set_nonblocking(true) { return super::reply(Err(e.to_string())); }
+        STOP.store(false,Ordering::SeqCst);
+        let handle=thread::spawn(move || {
             show("Esperando conexión en 127.0.0.1:9003");
-            for socket in listener.incoming().flatten() {
-                let (tx, rx) = mpsc::channel();
-                *CHANNEL.lock().unwrap() = Some(tx);
-                if let Err(e) = session(socket, rx) {
-                    show(&e.to_string())
+            while !STOP.load(Ordering::SeqCst) {
+                match listener.accept() {
+                    Ok((socket,_)) => {
+                        let cloned=match socket.try_clone() {
+                            Ok(value)=>value,
+                            Err(error)=>{ show(&error.to_string()); continue; }
+                        };
+                        let (tx,rx)=mpsc::channel();
+                        *CHANNEL.lock().unwrap()=Some(tx);
+                        *SOCKET.lock().unwrap()=Some(cloned);
+                        if let Err(e)=session(socket,rx) { show(&e.to_string()); }
+                        *CHANNEL.lock().unwrap()=None;
+                        *SOCKET.lock().unwrap()=None;
+                        show("Sesión terminada. Esperando conexión.");
+                    }
+                    Err(error) if error.kind()==io::ErrorKind::WouldBlock => thread::sleep(Duration::from_millis(75)),
+                    Err(error) => { show(&error.to_string()); break; }
                 }
-                *CHANNEL.lock().unwrap() = None;
-                show("Sesión terminada. Esperando conexión.");
             }
+            show("Escucha DBGp detenida.");
         });
+        *SERVER.lock().unwrap()=Some(handle);
         return super::reply(Ok(()));
     }
     if !matches!(

@@ -6,8 +6,8 @@
 <key>CFBundleIconFile</key><string>Lynko.icns</string>
 <key>CFBundleExecutable</key><string>Lynko</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleVersion</key><string>17</string>
-<key>CFBundleShortVersionString</key><string>1.0.2</string>
+<key>CFBundleVersion</key><string>18</string>
+<key>CFBundleShortVersionString</key><string>1.1.0</string>
 <key>LSMinimumSystemVersion</key><string>12.7.6</string>
 <key>NSHighResolutionCapable</key><true/>
 </dict></plist>

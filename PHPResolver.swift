@@ -1,6 +1,8 @@
 import Foundation
 import Darwin
 
+let processLifecycleQueue = DispatchQueue(label:"dev.baez.lynko.process-lifecycle")
+
 struct PHPResolution:Decodable {
     let path:String
     let message:String
@@ -39,8 +41,17 @@ enum PHPResolver {
                 while task.isRunning && ProcessInfo.processInfo.systemUptime < grace {
                     Thread.sleep(forTimeInterval:0.025)
                 }
-                if task.isRunning { _ = Darwin.kill(task.processIdentifier,SIGKILL) }
-                task.waitUntilExit()
+                if task.isRunning {
+                    let pid = task.processIdentifier
+                    _ = Darwin.kill(pid,SIGKILL)
+                    let forcedDeadline = ProcessInfo.processInfo.systemUptime + 1
+                    while task.isRunning && ProcessInfo.processInfo.systemUptime < forcedDeadline {
+                        Thread.sleep(forTimeInterval:0.025)
+                    }
+                    if task.isRunning {
+                        throw NSError(domain:"Lynko",code:Int(ETIMEDOUT),userInfo:[NSLocalizedDescriptionKey:"No se pudo confirmar el cierre del resolvedor PHP."])
+                    }
+                }
                 throw URLError(.timedOut)
             }
             Thread.sleep(forTimeInterval:0.025)
@@ -80,7 +91,9 @@ extension Model {
     func startPHP(_ site:Site,queue:Bool) {
         guard !Tools.shared.updating else { return }
         let port = queue ? site.worker : site.port
-        guard !starting.contains(port), !running.contains(port) else { return }
+        guard !starting.contains(port), !running.contains(port),
+              !processes.contains(where:{ $0.port == port && !["failed","stopped"].contains($0.state) }) else { return }
+        let generation = launchGeneration
         let request = UUID()
         launchIDs[port] = request
         if !queue { startupFailures.removeValue(forKey:site.id) }
@@ -88,25 +101,39 @@ extension Model {
         starting.insert(port)
         PHPResolver.resolve(site.php,site.root) { [weak self] result in
             guard let owner = self, owner.launchIDs[port] == request else { return }
-            owner.launchIDs.removeValue(forKey:port)
-            owner.starting.remove(port)
             guard let current = owner.sites.first(where:{ $0.id == site.id }),
-                  current.port == site.port, current.php == site.php else { return }
+                  current.port == site.port, current.php == site.php else {
+                owner.launchIDs.removeValue(forKey:port)
+                owner.starting.remove(port)
+                return
+            }
             guard !result.path.isEmpty else {
+                owner.launchIDs.removeValue(forKey:port)
+                owner.starting.remove(port)
                 owner.error = current.name + " · " + result.message
                 if !queue { owner.startupFailures[current.id] = result.message }
                 return
             }
             let flags:Int32 = current.mode + (queue ? 1 : 0)
-            let reply = run_job(current.root,result.path,current.log,port,flags,resources.path)
-            let failure = message(reply)
-            if failure.isEmpty {
-                owner.phpPaths[port] = result.path
-            } else {
-                owner.error = current.name + " · " + failure
-                if !queue { owner.startupFailures[current.id] = failure }
+            processLifecycleQueue.async {
+                let stillRequested = DispatchQueue.main.sync {
+                    owner.launchGeneration == generation && owner.launchIDs[port] == request
+                }
+                guard stillRequested else { return }
+                let failure = message(run_job(current.root,result.path,current.log,port,flags,resources.path))
+                DispatchQueue.main.async {
+                    guard owner.launchIDs[port] == request else { return }
+                    owner.launchIDs.removeValue(forKey:port)
+                    owner.starting.remove(port)
+                    if failure.isEmpty {
+                        owner.phpPaths[port] = result.path
+                    } else {
+                        owner.error = current.name + " · " + failure
+                        if !queue { owner.startupFailures[current.id] = failure }
+                    }
+                    owner.refresh()
+                }
             }
-            owner.refresh()
         }
     }
 

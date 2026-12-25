@@ -38,13 +38,99 @@ final class Tools: ObservableObject {
     @Published var tick = 0
     @Published var selectedLog = ""
     @Published var listening = false
+    @Published private(set) var startedAt = [String:Date]()
+    @Published private(set) var lastExitCodes = [String:Int32]()
+    @Published private(set) var lastErrors = [String:String]()
+    @Published private(set) var healthStates = [String:String]()
     var stopping = Set<String>()
+    private var launchSpecs = [String:(executable:String,arguments:[String],directory:String)]()
     func log(_ key:String) -> URL { local("tool-" + key + ".log") }
     func active(_ key:String) -> Bool { tasks[key]?.isRunning == true }
-    func refresh() { tick += 1 }
+    func state(_ key:String) -> String {
+        if stopping.contains(key) { return "stopping" }
+        guard active(key) else { return lastErrors[key] == nil ? "stopped" : "failed" }
+        return healthStates[key] ?? "running"
+    }
+    private func probe(_ port:UInt16,_ request:String = "") -> String? {
+        let fd = Darwin.socket(AF_INET,SOCK_STREAM,0)
+        guard fd >= 0 else { return nil }
+        defer { Darwin.close(fd) }
+        var timeout = timeval(tv_sec:0,tv_usec:350000)
+        _ = withUnsafePointer(to:&timeout) {
+            setsockopt(fd,SOL_SOCKET,SO_RCVTIMEO,$0,socklen_t(MemoryLayout<timeval>.size))
+        }
+        _ = withUnsafePointer(to:&timeout) {
+            setsockopt(fd,SOL_SOCKET,SO_SNDTIMEO,$0,socklen_t(MemoryLayout<timeval>.size))
+        }
+        var address = sockaddr_in()
+        address.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
+        address.sin_family = sa_family_t(AF_INET)
+        address.sin_port = port.bigEndian
+        address.sin_addr = in_addr(s_addr:inet_addr("127.0.0.1"))
+        let connected = withUnsafePointer(to:&address) {
+            $0.withMemoryRebound(to:sockaddr.self,capacity:1) {
+                Darwin.connect(fd,$0,socklen_t(MemoryLayout<sockaddr_in>.size))
+            }
+        }
+        guard connected == 0 else { return nil }
+        if !request.isEmpty {
+            let bytes = Array(request.utf8)
+            let length = bytes.count
+            let sent = bytes.withUnsafeBytes { raw -> Int in
+                guard let base = raw.baseAddress else { return -1 }
+                return Darwin.send(fd,base,length,0)
+            }
+            if sent < 0 { return nil }
+        }
+        var buffer = [UInt8](repeating:0,count:512)
+        let capacity = buffer.count
+        let count = buffer.withUnsafeMutableBytes { raw -> Int in
+            guard let base = raw.baseAddress else { return -1 }
+            return Darwin.recv(fd,base,capacity,0)
+        }
+        if count > 0 { return String(decoding:buffer.prefix(count),as:UTF8.self) }
+        return ""
+    }
+    func health(_ key:String,_ process:Process? = nil) -> Bool {
+        guard process?.isRunning ?? active(key) else { return false }
+        switch key {
+        case "mysql": return !(probe(13306) ?? "").isEmpty
+        case "postgres": return probe(15432) != nil
+        case "redis":
+            let password = (try? String(contentsOf:local("redis/password"),encoding:.utf8))?.trimmingCharacters(in:.whitespacesAndNewlines) ?? ""
+            let request = password.isEmpty ? "PING\r\n" : "AUTH \(password)\r\nPING\r\n"
+            return (probe(16379,request) ?? "").contains("PONG")
+        case "https": return probe(18443) != nil
+        default: return true
+        }
+    }
+    func refresh() {
+        tick += 1
+        let snapshot = tasks
+        DispatchQueue.global(qos:.utility).async {
+            var values = [String:(Process,String)]()
+            for (key,process) in snapshot {
+                let state:String
+                if !process.isRunning { state = "stopped" }
+                else if ["mysql","postgres","redis","https"].contains(key) {
+                    state = self.health(key,process) ? "healthy" : "degraded"
+                } else { state = "running" }
+                values[key] = (process,state)
+            }
+            DispatchQueue.main.async {
+                for (key,value) in values where self.tasks[key] === value.0 {
+                    self.healthStates[key] = value.1
+                }
+            }
+        }
+    }
     func start(_ key:String,_ exe:String,_ args:[String],_ path:String = dataDir.path) {
         guard !updating else { return }
-        guard tasks[key] == nil else { status = "Ya está activo " + key; return }
+        if stopping.contains(key) { status = "Espera a que termine " + key; return }
+        if let existing = tasks[key], existing.isRunning { status = "Ya está activo " + key; return }
+        tasks.removeValue(forKey:key)
+        stopping.remove(key)
+        lastExitCodes.removeValue(forKey:key)
         let proc = Process()
         proc.executableURL = URL(fileURLWithPath:exe)
         proc.arguments = args
@@ -56,32 +142,69 @@ final class Tools: ObservableObject {
         proc.environment = env
         proc.standardInput = FileHandle.nullDevice
         selectedLog = key
+        var output:FileHandle?
         do {
             let file = log(key)
             try Data().write(to:file,options:.atomic)
-            let output = try FileHandle(forWritingTo:file)
-            proc.standardOutput = output
-            proc.standardError = output
+            let outputHandle = try FileHandle(forWritingTo:file)
+            output = outputHandle
+            proc.standardOutput = outputHandle
+            proc.standardError = outputHandle
             proc.terminationHandler = { [weak self] finished in
                 DispatchQueue.main.async {
                     guard let owner = self else { return }
+                    guard owner.tasks[key] === finished else { try? outputHandle.close(); return }
                     owner.tasks.removeValue(forKey:key)
+                    owner.startedAt.removeValue(forKey:key)
+                    owner.healthStates.removeValue(forKey:key)
                     let requested = owner.stopping.remove(key) != nil
+                    owner.lastExitCodes[key] = Int32(finished.terminationStatus)
+                    if !requested && finished.terminationStatus != 0 {
+                        owner.lastErrors[key] = "Terminó con código \(finished.terminationStatus)"
+                    } else if requested { owner.lastErrors.removeValue(forKey:key) }
                     owner.status = key + (requested ? " detenido" : " finalizó con código \(finished.terminationStatus)")
-                    try? output.close()
+                    try? outputHandle.close()
                 }
             }
             try proc.run()
+            launchSpecs[key] = (exe,args,path)
             tasks[key] = proc
+            startedAt[key] = Date()
+            lastErrors.removeValue(forKey:key)
+            healthStates[key] = "starting"
             status = "Proceso iniciado · " + key
-        } catch { status = error.localizedDescription }
+            refresh()
+        } catch {
+            try? output?.close()
+            lastErrors[key] = error.localizedDescription
+            status = error.localizedDescription
+        }
     }
     func stop(_ key:String) {
-        guard let p = tasks[key], p.isRunning else { return }
+        guard let process = tasks[key], process.isRunning, !stopping.contains(key) else { return }
         stopping.insert(key)
-        let pid = p.processIdentifier
-        if key.hasPrefix("node-") && getpgid(pid) == pid { _ = Darwin.kill(-pid,SIGTERM) }
-        else { p.terminate() }
+        healthStates[key] = "stopping"
+        let pid = process.processIdentifier
+        let ownsGroup = getpgid(pid) == pid
+        if ownsGroup { _ = Darwin.kill(-pid,SIGTERM) } else { process.terminate() }
+        DispatchQueue.main.asyncAfter(deadline:.now()+2) { [weak self,weak process] in
+            guard let self, let process, process.isRunning,
+                  process.processIdentifier == pid, self.tasks[key] === process else { return }
+            if ownsGroup && getpgid(pid) == pid { _ = Darwin.kill(-pid,SIGKILL) }
+            else { _ = Darwin.kill(pid,SIGKILL) }
+        }
+    }
+    func restart(_ key:String) {
+        guard let spec = launchSpecs[key] else { status = "No hay una orden de reinicio registrada para " + key; return }
+        guard active(key) else { start(key,spec.executable,spec.arguments,spec.directory); return }
+        stop(key)
+        DispatchQueue.main.asyncAfter(deadline:.now()+2.3) {
+            guard !self.active(key) else {
+                self.status = "El proceso " + key + " no terminó; no se iniciará otra instancia."
+                return
+            }
+            self.start(key,spec.executable,spec.arguments,spec.directory)
+        }
     }
     // Only stop processes started by this instance. Never interrupt package
     // installation or database initialization to replace the bundle.
@@ -100,13 +223,14 @@ final class Tools: ObservableObject {
                 return false
             }
             if waiting.isEmpty {
-                model.stopPHP()
                 for (key,p) in self.tasks where p.isRunning {
                     let pid = p.processIdentifier
                     if key.hasPrefix("node-") && getpgid(pid) == pid { self.updateGroups.insert(pid) }
                     if !self.stopping.contains(key) { self.stop(key) }
                 }
-                self.awaitExit(ProcessInfo.processInfo.systemUptime + 30,progress,completion)
+                model.stopPHP {
+                    self.awaitExit(ProcessInfo.processInfo.systemUptime + 30,progress,completion)
+                }
                 return
             }
             let names = waiting.sorted().joined(separator:", ")
@@ -158,7 +282,7 @@ final class Tools: ObservableObject {
         if add {
             guard let content = try? String(contentsOfFile:"/etc/hosts",encoding:.utf8) else { status = "No se pudo leer hosts"; return }
             guard !content.contains(name) else { status = "El dominio ya figura en hosts"; return }
-            admin("printf '\\n127.0.0.1 \(name) \(marker)\\n' >> /etc/hosts","Agregar dominio local")
+            admin("printf '\n127.0.0.1 \(name) \(marker)\n' >> /etc/hosts","Agregar dominio local")
         } else {
             let literal = name.replacingOccurrences(of:".",with:"[.]")
             admin("/usr/bin/sed -i '' '/^127[.]0[.]0[.]1 \(literal) \(marker)$/d' /etc/hosts","Retirar únicamente la entrada de Lynko")
@@ -186,6 +310,7 @@ final class Tools: ObservableObject {
         guard !updating else { return }
         let result = message(debug_action(action))
         if result.isEmpty && action == "listen" { listening = true }
+        if action == "stop" { listening = false }
         status = result
     }
     func tunnelURL(_ key:String) -> String {

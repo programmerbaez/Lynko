@@ -41,7 +41,11 @@ struct FailureList:View {
                     HStack {
                         Text(site.name).bold()
                         Spacer()
-                        Button("Reintentar") { model.startPHP(site,queue:false) }
+                        Button("Reintentar") {
+                            if model.processes.contains(where:{ $0.port == site.port && $0.state == "degraded" }) {
+                                model.stopJob(site.port) { model.startPHP(site,queue:false) }
+                            } else { model.startPHP(site,queue:false) }
+                        }
                     }
                     Text(reason).font(DS.TypeStyle.meta).foregroundColor(.secondary)
                 }
@@ -56,13 +60,21 @@ extension Model {
             startPHP(site,queue:false)
         }
     }
-    func stopPHP() {
+    func stopPHP(completion:(()->Void)? = nil) {
+        launchGeneration += 1
         launchIDs.removeAll()
         starting.removeAll()
         for site in sites { Tools.shared.stop("tunnel-\(site.port)") }
-        shutdown_jobs()
-        running.removeAll()
-        phpPaths.removeAll()
+        processLifecycleQueue.async {
+            let failure = message(shutdown_jobs())
+            DispatchQueue.main.async {
+                self.running.removeAll()
+                self.phpPaths.removeAll()
+                self.processes = []
+                if !failure.isEmpty { self.error = "Cierre de procesos: " + failure }
+                completion?()
+            }
+        }
     }
 }
 
@@ -142,9 +154,12 @@ final class Delegate:NSObject,NSApplicationDelegate,NSMenuDelegate,NSWindowDeleg
         show(0)
         reloadPHP()
         model.startSites(automatic:true)
-        polling = Timer.scheduledTimer(withTimeInterval:2,repeats:true) { [weak self] _ in
+        polling = Timer.scheduledTimer(withTimeInterval:5,repeats:true) { [weak self] _ in
             guard let owner = self else { return }
-            if !owner.model.running.isEmpty { owner.model.refresh() }
+            if owner.model.processes.contains(where:{ ["healthy","running","degraded","starting","stopping"].contains($0.state) }) {
+                owner.model.refresh()
+            }
+            if !owner.tools.tasks.isEmpty { owner.tools.refresh() }
         }
         updates.automatic()
         updateTimer = Timer.scheduledTimer(withTimeInterval:3600,repeats:true) { [weak self] _ in self?.updates.automatic() }
@@ -194,22 +209,28 @@ final class Delegate:NSObject,NSApplicationDelegate,NSMenuDelegate,NSWindowDeleg
         quitting = true
         polling?.invalidate()
         updateTimer?.invalidate()
-        model.stopPHP()
+        var phpShutdownComplete = false
+        model.stopPHP { phpShutdownComplete = true }
         for key in Array(tools.tasks.keys) { tools.stop(key) }
+        tools.debugger("stop")
         mail_stop()
 
-        let deadline = ProcessInfo.processInfo.systemUptime + 8
+        let deadline = ProcessInfo.processInfo.systemUptime + 35
         func waitForServices() {
             let active = tools.tasks.values.filter { $0.isRunning }
-            if active.isEmpty {
+            if active.isEmpty && phpShutdownComplete {
                 sender.reply(toApplicationShouldTerminate:true)
                 return
             }
             if ProcessInfo.processInfo.systemUptime >= deadline {
-                for process in active {
+                for (key,process) in tools.tasks {
+                    guard process.isRunning, tools.tasks[key] === process else { continue }
                     let pid = process.processIdentifier
-                    if getpgid(pid) == pid { _ = Darwin.kill(-pid,SIGKILL) }
-                    else { _ = Darwin.kill(pid,SIGKILL) }
+                    if getpgid(pid) == pid, process.isRunning, tools.tasks[key] === process {
+                        _ = Darwin.kill(-pid,SIGKILL)
+                    } else if process.isRunning, tools.tasks[key] === process {
+                        _ = Darwin.kill(pid,SIGKILL)
+                    }
                 }
                 DispatchQueue.main.asyncAfter(deadline:.now()+0.25) {
                     sender.reply(toApplicationShouldTerminate:true)
@@ -228,6 +249,7 @@ final class Delegate:NSObject,NSApplicationDelegate,NSMenuDelegate,NSWindowDeleg
         updateTimer?.invalidate()
         if let item = status { NSStatusBar.system.removeStatusItem(item) }
         model.stopPHP()
+        tools.debugger("stop")
         mail_stop()
         tools.close()
     }
@@ -273,14 +295,15 @@ final class Delegate:NSObject,NSApplicationDelegate,NSMenuDelegate,NSWindowDeleg
         for site in model.sites {
             let live = model.running.contains(site.port)
             let pending = model.starting.contains(site.port)
+            let managed = model.processes.contains { $0.port == site.port && !["failed","stopped"].contains($0.state) }
             let child = submenu(sites,site.name)
             let failed = model.startupFailures[site.id] != nil
-            let color:NSColor = live ? .systemGreen : (pending || failed ? .systemOrange : .systemGray)
+            let color:NSColor = live ? .systemGreen : (pending || failed || managed ? .systemOrange : .systemGray)
             sites.items.last?.image = dot(color)
             add(child,"Abrir en el navegador") {
                 if let url = URL(string:site.url) { NSWorkspace.shared.open(url) }
             }.isEnabled = live
-            let title = pending ? "Iniciando…" : (live ? "Detener" : "Iniciar")
+            let title = pending ? "Iniciando…" : (managed ? "Detener" : "Iniciar")
             add(child,title) { [weak self] in self?.model.toggle(site,false) }.isEnabled = !pending
             add(child,"Mostrar carpeta") { NSWorkspace.shared.open(URL(fileURLWithPath:site.root)) }
             add(child,"Ver registro") { NSWorkspace.shared.open(URL(fileURLWithPath:site.log)) }
@@ -315,7 +338,10 @@ final class Delegate:NSObject,NSApplicationDelegate,NSMenuDelegate,NSWindowDeleg
                 self?.tools.selectedLog = key
                 self?.show(key == "https" ? 7 : 3)
             }
-            item.image = dot(tools.active(key) ? .systemGreen : .systemGray)
+            let state = tools.state(key)
+            let color:NSColor = state == "healthy" || state == "running" ? .systemGreen :
+                (state == "degraded" || state == "stopping" || state == "starting" || state == "failed" ? .systemOrange : .systemGray)
+            item.image = dot(color)
         }
     }
     func menuNeedsUpdate(_ menu:NSMenu) {
