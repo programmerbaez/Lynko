@@ -27,7 +27,7 @@ enum PersistenceError: Error, LocalizedError {
     var errorDescription: String? {
         switch self {
         case .sqlite(let message): return "SQLite: " + message
-        case .incompatible(let version): return "La base pertenece a una versión futura del esquema ((version))."
+        case .incompatible(let version): return "La base pertenece a una versión futura del esquema (\\(version))."
         case .invalidBackup: return "El respaldo no contiene una base Lynko íntegra."
         case .insufficientSpace: return "No hay espacio suficiente para completar el respaldo."
         }
@@ -45,13 +45,14 @@ final class PersistenceStore {
 
     func open() throws {
         lock.lock(); defer { lock.unlock() }
+        if db != nil { return }
         try fm.createDirectory(at: dataDir, withIntermediateDirectories: true,
                                attributes: [.posixPermissions: 0o700])
         try? fm.setAttributes([.posixPermissions: 0o700], ofItemAtPath: dataDir.path)
         var handle: SQLiteDB?
         let result = databaseURL.path.withCString { sqlite_open($0, &handle, 0x00000002 | 0x00000004, nil) }
         guard result == sqliteOK, let handle else {
-            throw PersistenceError.sqlite("No se pudo abrir la base de datos (código (result)).")
+            throw PersistenceError.sqlite("No se pudo abrir la base de datos (código \\(result)).")
         }
         db = handle
         _ = sqlite_busy_timeout(handle, 5000)
@@ -162,14 +163,14 @@ final class PersistenceStore {
             for site in sites {
                 let root = URL(fileURLWithPath: site.root).standardizedFileURL.path
                 let existing = try scalar("SELECT id FROM projects WHERE root=\(quote(root)) LIMIT 1;")
-                let id = existing ?? UUID().uuidString.lowercased()
+                let id = existing ?? site.projectID
                 let now = quote(ISO8601DateFormatter().string(from: Date()))
                 try execute("""
                 INSERT INTO projects(id,root,name,port,php,created_at,updated_at)
                 VALUES(\(quote(id)),\(quote(root)),\(quote(site.name)),\(site.port),\(quote(site.php)),\(now),\(now))
                 ON CONFLICT(root) DO UPDATE SET name=excluded.name,port=excluded.port,php=excluded.php,updated_at=excluded.updated_at;
                 """)
-                result.append(site)
+                result.append(Site(root: root, port: site.port, php: site.php, projectID: id))
             }
             try execute("COMMIT;")
             return result
@@ -180,6 +181,21 @@ final class PersistenceStore {
     }
 
     private func openIfNeeded() throws { if db == nil { try open() } }
+
+    func importUserDefaults() throws {
+        lock.lock(); defer { lock.unlock() }
+        try openIfNeeded()
+        if try scalar("SELECT value FROM preferences WHERE key='migration.userdefaults.v1' LIMIT 1;") != nil { return }
+        for (key, value) in UserDefaults.standard.dictionaryRepresentation() {
+            if key.range(of: "(password|token|secret|credential)", options: .caseInsensitive) != nil { continue }
+            guard let data = try? PropertyListSerialization.data(fromPropertyList: value, format: .binary, options: 0) else { continue }
+            let envelope: [String: String] = ["format": "plist-base64", "value": data.base64EncodedString()]
+            guard let encoded = try? JSONSerialization.data(withJSONObject: envelope),
+                  let json = String(data: encoded, encoding: .utf8) else { continue }
+            try setPreference("legacy." + key, json: json)
+        }
+        try setPreference("migration.userdefaults.v1", json: "{\"completed\":true}")
+    }
 
     func setPreference(_ key: String, json: String) throws {
         lock.lock(); defer { lock.unlock() }
@@ -209,6 +225,7 @@ final class PersistenceStore {
         if let free = values.volumeAvailableCapacity, Int64(free) < sourceSize * 2 + 1_048_576 {
             throw PersistenceError.insufficientSpace
         }
+        try execute("PRAGMA wal_checkpoint(FULL);")
         let target = destination.path
         let temporary = destination.deletingLastPathComponent().appendingPathComponent(".\(UUID().uuidString).sqlite")
         try fm.copyItem(at: databaseURL, to: temporary)
