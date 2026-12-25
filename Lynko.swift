@@ -87,6 +87,7 @@ final class Model: ObservableObject {
     @Published var sites = [Site]()
     @Published var starting = Set<UInt16>()
     @Published var phpPaths = [UInt16:String]()
+    @Published var phpVersions = [UInt16:String]()
     @Published var running = Set<UInt16>()
     @Published var processes = [ManagedProcess]()
     @Published var processShutdownError:String?
@@ -238,6 +239,7 @@ final class Model: ObservableObject {
                 }
                 owner.running = active
                 owner.phpPaths = owner.phpPaths.filter { active.contains($0.key) }
+                owner.phpVersions = owner.phpVersions.filter { active.contains($0.key) }
             }
         }
     }
@@ -253,6 +255,8 @@ final class Model: ObservableObject {
                     self.processes.removeAll { $0.port == port }
                     self.running.remove(port)
                     self.phpPaths.removeValue(forKey:port)
+        phpVersions.removeValue(forKey:port)
+                    self.phpVersions.removeValue(forKey:port)
                 }
                 self.refresh()
                 completion?()
