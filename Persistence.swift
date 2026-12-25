@@ -187,7 +187,7 @@ final class PersistenceStore {
         try execute("PRAGMA wal_checkpoint(FULL);")
         let folder = dataDir.appendingPathComponent("Backups", isDirectory: true)
         try fm.createDirectory(at: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
-        let target = folder.appendingPathComponent("pre-migration-v" + String(version) + "-" + String(Int(Date().timeIntervalSince1970)) + ".sqlite")
+        let target = folder.appendingPathComponent("pre-migration-v" + String(version) + "-" + String(Int(Date().timeIntervalSince1970)) + "-" + UUID().uuidString + ".sqlite")
         try fm.copyItem(at: databaseURL, to: target)
         guard try PersistenceStore.validateDatabase(at: target) else {
             try? fm.removeItem(at: target)
