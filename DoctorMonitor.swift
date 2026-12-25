@@ -2,6 +2,14 @@ import SwiftUI
 import AppKit
 import Darwin
 
+private func hostArchitecture() -> String {
+    var system = utsname()
+    uname(&system)
+    return withUnsafePointer(to: &system.machine) { pointer in
+        pointer.withMemoryRebound(to: CChar.self, capacity: MemoryLayout.size(ofValue: system.machine)) { String(cString: $0) }
+    }
+}
+
 enum DoctorState: String {
     case ok = "Correcto", warning = "Advertencia", error = "Error"
     case unavailable = "No disponible", skipped = "Omitido", running = "En curso"
@@ -72,7 +80,7 @@ enum LynkoDoctorEngine {
         let version = ProcessInfo.processInfo.operatingSystemVersion
         let mac = "\(version.majorVersion).\(version.minorVersion).\(version.patchVersion)"
         result.append(finding("macos", "Versión de macOS", version.majorVersion == 12 && version.minorVersion >= 7 ? .ok : .warning, "Media", "macOS \(mac)", "Objetivo mínimo: 12.7.6", "Versión distinta de la plataforma validada.", "Usa macOS 12.7.6 o posterior."))
-        let arch = machineArchitecture()
+        let arch = hostArchitecture()
         result.append(finding("arch", "Arquitectura", arch == "x86_64" || arch == "arm64" ? .ok : .warning, "Media", arch, "Arquitectura del proceso Lynko", "", "Usa una arquitectura admitida por la compilación."))
         if let attrs = try? fm.attributesOfFileSystem(forPath: dataDir.path), let free = attrs[.systemFreeSize] as? NSNumber {
             let gb = Double(truncating: free) / 1_073_741_824
@@ -117,13 +125,6 @@ enum LynkoDoctorEngine {
         result.append(finding("temp", "Temporales administrados", tempCount == 0 ? .ok : .warning, "Baja", "\(tempCount) elementos en la carpeta tmp de Lynko.", temp.path, "Puede haber temporales de operaciones anteriores.", "Revisa los elementos antes de eliminarlos; no se borran automáticamente."))
         result.append(finding("migrations", "Migraciones de persistencia", .ok, "Baja", "El almacén SQLite está inicializado por PersistenceStore.", "No se ejecuta ninguna migración desde Doctor.", "", "Consulta los registros si la inicialización informa errores."))
         return result
-    }
-    private static func machineArchitecture() -> String {
-        var system = utsname()
-        uname(&system)
-        return withUnsafePointer(to: &system.machine) { pointer in
-            pointer.withMemoryRebound(to: CChar.self, capacity: MemoryLayout.size(ofValue: system.machine)) { String(cString: $0) }
-        }
     }
     static func project(_ site: Site) -> [DoctorFinding] {
         let fm = FileManager.default, root = URL(fileURLWithPath: site.root)
@@ -368,7 +369,7 @@ struct DoctorMonitorPanel: View {
         panel.allowedFileTypes = ["txt"]
         guard panel.runModal() == .OK, let url = panel.url else { return }
         let safe = allFindings.map { "[\($0.state.rawValue)] \($0.name): \($0.detail)\nEvidencia: \($0.evidence)\nCausa: \($0.cause)\nSolución: \($0.remedy)" }.joined(separator: "\n\n")
-        let report = "Lynko \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")\nmacOS \(ProcessInfo.processInfo.operatingSystemVersionString)\nArquitectura \(Self.machineArchitecture())\nFecha \(Date())\n\n\(safe)\n"
+        let report = "Lynko \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")\nmacOS \(ProcessInfo.processInfo.operatingSystemVersionString)\nArquitectura \(hostArchitecture())\nFecha \(Date())\n\n\(safe)\n"
         do { try report.write(to: url, atomically: true, encoding: .utf8); tools.status = "Informe guardado localmente." }
         catch { tools.status = "No se pudo guardar el informe: " + error.localizedDescription }
     }
