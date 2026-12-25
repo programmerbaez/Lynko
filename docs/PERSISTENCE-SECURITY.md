@@ -1,0 +1,63 @@
+# Persistencia, migraciones y seguridad — P03
+
+## Inventario del repositorio
+
+La identidad histórica se mantiene deliberadamente: Bundle Identifier dev.baez.Faro y carpeta ~/Library/Application Support/Faro. El proyecto cambió de nombre, pero no se renombra el contenedor del usuario.
+
+| Almacén | Ubicación / clave | Tipo y criticidad | Tratamiento |
+|---|---|---|---|
+| Catálogo | sites.json | Crítico, estructurado | Se conserva; se añade UUID y se importa en SQLite |
+| Correos | Mail/*.eml | Crítico, archivos de usuario | Permanecen fuera de SQLite |
+| Logs PHP | <puerto>.log y dumps | Diagnóstico | Se conservan |
+| Logs herramientas | tool-*.log y Actualizacion.log | Diagnóstico | Se conservan |
+| Runtimes | Runtimes/php y Runtimes/node | Reconstruible, costoso | Fuera de SQLite |
+| Catálogos | catalog/* | Caché reconstruible | Se conservan |
+| Motores | mysql, postgres, redis | Datos críticos | No se toca automáticamente |
+| Secretos | mysql/password, mysql/admin, redis/password, laravel.env, client.cnf | Secretos | Permanecen en ubicación histórica; nunca se registran |
+| Certificados | certs y archivos de confianza local | Sensibles | No se modifica automáticamente |
+| Actualizador | Updates, Actualizacion.log, temporales | Temporal/recuperable | No es fuente de datos de proyectos |
+| Preferencias | UserDefaults: php, autoSites, autoUpdates, checkedAt, glass, lastSite y otras | Configuración | Copia compatible a SQLite |
+| Preferencias por proyecto | debug.<root>, dumps.<root>, startup.<root> | Configuración | Copia desde UserDefaults; aún activa allí |
+| Correo | openedMail, mailAssignments, mailAlerts | Metadatos de usuario | Copia desde UserDefaults |
+
+Los nombres de preferencias pueden variar y pueden existir claves adicionales. La importación copia la representación actual de UserDefaults excepto claves que contengan password, token, secret o credential. No se inspeccionó el equipo del usuario ni se movieron datos durante el inventario.
+
+## SQLite
+
+- Archivo lynko.sqlite en Application Support histórico.
+- SQLite del sistema; sin paquete externo.
+- WAL, foreign_keys, synchronous FULL y busy timeout.
+- Directorio 0700 y archivo 0600.
+- PRAGMA user_version controla esquema; migración inicial en BEGIN IMMEDIATE/COMMIT con rollback.
+- Tablas: projects, project_preferences, runtimes, services, ports, preferences, operations, migration_history y backup_history.
+- Se rechaza una versión de esquema futura.
+- sites.json permanece como espejo compatible; SQLite aún no es la única fuente de verdad.
+
+## Identidad de proyectos
+
+Se agrega UUID al modelo Codable. Un catálogo antiguo recibe UUID al importarse y se copia antes de reescribirse. La identidad se conserva mientras el objeto Site con ese UUID se conserve. No se ha implementado un marcador dentro de las carpetas de proyectos ni una reconciliación automática al mover directorios. No se fusionan proyectos por nombre.
+
+## Keychain y secretos
+
+LynkoKeychain usa Generic Password con servicio dev.baez.Faro y accesibilidad AfterFirstUnlock. La API permite almacenar, leer y eliminar por cuenta. Aún no está conectada al ciclo de vida de servicios: las credenciales históricas siguen en archivos protegidos por umask 077. No se elimina ningún secreto anterior. Los respaldos no incluyen secretos de Keychain.
+
+## Respaldos
+
+La API actual crea una copia SQLite, fuerza checkpoint WAL y ejecuta PRAGMA integrity_check sobre el archivo temporal. Comprueba espacio libre. Un JSON lateral indica versión y que no incluye secretos de Keychain. La restauración requiere confirmación explícita, valida integridad y conserva una copia previa.
+
+Limitación: es un respaldo de SQLite, no un paquete completo de recuperación. No incluye Mail, runtimes, motores de datos, certificados, secretos ni todos los logs. No debe ser el único respaldo de instalación.
+
+## Correo
+
+El parser Perl recibe la raíz del buzón, resuelve rutas y rechaza enlaces simbólicos, archivos fuera de Mail y archivos mayores al límite solicitado. El visor WebKit ya utiliza almacén no persistente, JavaScript desactivado, CSP restrictiva y bloquea navegación no local. SMTP sigue limitado a loopback y 10 MiB por mensaje. Faltan pruebas de regresión MIME adversarial.
+
+## Actualizaciones
+
+El flujo existente verifica URL de GitHub Releases, tamaño, SHA-256, Bundle Identifier, versión, arquitectura, sistema mínimo y firma de código. El SHA-256 proviene del mismo proveedor que entrega el ZIP; no es una firma independiente del manifiesto. No se añadió clave pública porque no hay clave privada de publicación aprovisionada fuera del repositorio. Protección anti-downgrade, primer arranque y rollback automático completo siguen pendientes.
+
+## Compatibilidad y estado
+
+- macOS 12.7.6+; Intel x86_64 y Apple Silicon según artefactos existentes.
+- Bundle Identifier y rutas históricas sin cambios.
+- Build 19, versión 1.2.0.
+- La compilación y pruebas deben ejecutarse en macOS. No se certifica hasta ejecutar bash Compilar.command, cargo test --locked, pruebas de correo y ensayos de migración/restauración con copias aisladas.
