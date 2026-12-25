@@ -4,8 +4,9 @@
 
 - Panel central de inventario y diagnóstico de servicios existentes, reutilizando Tools como único supervisor de procesos.
 - Detección de ejecutables, versión, arquitectura, origen de instalación, puertos, rutas de datos, uptime y último error cuando está disponible.
-- Catálogo independiente de respaldos SQL con validación de archivo/metadata y eliminación confirmada.
-- No se copian directorios de datos activos como si fueran respaldos consistentes; la restauración SQL automática, gestión de usuarios/roles, Keychain para perfiles de conexión, importación/exportación por motor y administración completa de Caddy/túneles siguen pendientes.
+- Respaldos lógicos manuales MySQL y PostgreSQL por proyecto con `mysqldump` / `pg_dump`, credenciales en archivos temporales 0600, archivos de respaldo 0600, SHA-256 y metadata independiente; no usa root para el dump.
+- Catálogo de respaldos con validación básica de archivo/metadata, eliminación confirmada y asociación no secreta de motor/base/usuario/host/puerto por proyecto. No se modifican .env ni se almacenan contraseñas en perfiles.
+- No se copian directorios de datos activos como si fueran respaldos consistentes. Restauración SQL automática, gestión avanzada de usuarios/roles, conexión Keychain, importación destructiva controlada, retención, diagnóstico profundo de Caddy/certificados y cierre automático de túneles siguen pendientes.
 - No se modifican archivos .env de proyectos ni se exponen túneles automáticamente.
 
 
