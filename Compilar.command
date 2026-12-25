@@ -24,21 +24,24 @@ cargo build --release --locked --target "$target"
 lib="$CARGO_TARGET_DIR/$target/release/liblynko.a"
 test -s "$lib"
 xcrun lipo "$lib" -verify_arch "$arch"
-symbols=$(xcrun nm -gU "$lib")
-# Check every declaration in the FFI header before invoking Swift's linker.
+# Apple nm in older Xcode releases cannot read the embedded LLVM bitcode
+# produced by newer Rust toolchains. Require every Bridge.h symbol at the
+# real Darwin link instead: ld -u fails if a required symbol is not defined.
+ffi_symbols=$(sed -nE 's/^.*[[:space:]]([A-Za-z_][A-Za-z0-9_]*)\(.*/\1/p' Bridge.h)
+[[ -n "$ffi_symbols" ]] || { echo "No se encontraron declaraciones FFI en Bridge.h."; exit 1; }
+ffi_link_flags=()
 while IFS= read -r symbol; do
-  if ! printf '%s\n' "$symbols" | awk -v name="_$symbol" '$NF == name {found=1} END {exit !found}'; then
-    echo "La biblioteca Rust no exporta $symbol; revisa Bridge.h y src/lib.rs."
-    exit 1
-  fi
-done < <(sed -nE 's/^.*[[:space:]]([A-Za-z_][A-Za-z0-9_]*)\(.*/\1/p' Bridge.h)
+  ffi_link_flags+=(-Xlinker -u -Xlinker "_$symbol")
+done <<< "$ffi_symbols"
+echo "Arquitectura Rust verificada: $arch. Se comprobarán los símbolos FFI durante el enlace."
 app="dist/Lynko.app"
 mkdir -p "$app/Contents/MacOS"
 cp Info.plist "$app/Contents/"
 mkdir -p "$app/Contents/Resources"
 cp Resources/* "$app/Contents/Resources/"
 test -s "$app/Contents/Resources/Lynko.icns"
-xcrun swiftc -swift-version 5 -parse-as-library -O -target "$arch-apple-macosx12.7" -import-objc-header Bridge.h Lynko.swift Tools.swift Panels.swift Catalog.swift Mail.swift Persistence.swift Identity.swift Updates.swift PHPResolver.swift MenuBar.swift Commands.swift DesignSystem.swift Design.swift -framework UserNotifications -framework WebKit "$lib" -framework SwiftUI -framework AppKit -framework Security -framework SystemConfiguration -liconv -lsqlite3 -o "$app/Contents/MacOS/Lynko"
+xcrun swiftc -swift-version 5 -parse-as-library -O -target "$arch-apple-macosx12.7" -import-objc-header Bridge.h Lynko.swift Tools.swift Panels.swift Catalog.swift Mail.swift Persistence.swift Identity.swift Updates.swift PHPResolver.swift MenuBar.swift Commands.swift DesignSystem.swift Design.swift -framework UserNotifications -framework WebKit "$lib" -framework SwiftUI -framework AppKit -framework Security -framework SystemConfiguration -liconv -lsqlite3 "${ffi_link_flags[@]}" -o "$app/Contents/MacOS/Lynko"
+echo "Enlace Swift y símbolos FFI verificados."
 codesign --force --sign - "$app"
 codesign --verify "$app"
 if [[ "${LYNKO_PACKAGE:-${FARO_PACKAGE:-0}}" != 1 ]]; then open "$app"; fi
