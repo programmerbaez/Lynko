@@ -33,7 +33,7 @@ enum PHPResolver {
         task.standardOutput = output
         task.standardError = FileHandle.nullDevice
         try task.run()
-        let deadline = ProcessInfo.processInfo.systemUptime + 8
+        let deadline = ProcessInfo.processInfo.systemUptime + 10
         while task.isRunning {
             if ProcessInfo.processInfo.systemUptime >= deadline {
                 task.terminate()
@@ -80,7 +80,8 @@ enum PHPResolver {
                 let result = try JSONDecoder().decode(PHPResolution.self,from:data)
                 DispatchQueue.main.async { completion(result) }
             } catch {
-                let result = PHPResolution(path:"",message:"No se pudo comprobar PHP. " + error.localizedDescription)
+                let detail = (error as? URLError)?.code == .timedOut ? "La comprobación de PHP tardó demasiado. Revisa que el ejecutable configurado responda y vuelve a intentarlo." : error.localizedDescription
+                let result = PHPResolution(path:"",message:"No se pudo comprobar PHP. " + detail)
                 DispatchQueue.main.async { completion(result) }
             }
         }
