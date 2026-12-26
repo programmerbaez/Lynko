@@ -14,18 +14,69 @@ struct Glass: NSViewRepresentable {
 }
 struct Surface:ViewModifier {
     @Environment(\.accessibilityReduceTransparency) private var solid
+    @Environment(\.colorScheme) private var scheme
     func body(content:Content) -> some View {
-        let shape = RoundedRectangle(cornerRadius:DS.Radius.l,style:.continuous)
-        let border = LinearGradient(colors:[DS.highlight,DS.hairline],startPoint:.top,endPoint:.bottom)
+        let shape = RoundedRectangle(cornerRadius:22,style:.continuous)
+        let dark = scheme == .dark
+        let base = solid ? Color(nsColor:.controlBackgroundColor) : (dark ? Color.black.opacity(0.22) : Color.white.opacity(0.62))
         return content.frame(maxWidth:.infinity,alignment:.leading).padding(DS.Space.l)
-            .background {
-                shape.fill(Color(nsColor:.controlBackgroundColor).opacity(solid ? 1 : 0.88))
-                    .overlay {
-                        shape.fill(LinearGradient(colors:[DS.wash.opacity(0.85),.clear],startPoint:.topLeading,endPoint:.center))
+            .background(shape.fill(base).shadow(color:DS.shadow,radius:8,y:3))
+            .overlay(shape.strokeBorder(Color.white.opacity(dark ? 0.09 : 0.7)).allowsHitTesting(false))
+    }
+}
+/// Fondo cálido detrás del cristal.
+struct AuroraBackdrop:View {
+    let translucent:Bool
+    @Environment(\.colorScheme) private var scheme
+    var body:some View {
+        let dark = scheme == .dark
+        let top = dark ? Color(red:0.27,green:0.26,blue:0.24) : Color(red:0.80,green:0.78,blue:0.75)
+        let bottom = dark ? Color(red:0.11,green:0.11,blue:0.10) : Color(red:0.90,green:0.88,blue:0.85)
+        return ZStack {
+            if translucent { Glass() }
+            LinearGradient(colors:[top,bottom],startPoint:.top,endPoint:.bottom).opacity(translucent ? 0.82 : 1)
+            RadialGradient(colors:[Color(red:0.36,green:0.50,blue:0.17).opacity(0.45),.clear],center:.bottomLeading,startRadius:0,endRadius:520)
+            RadialGradient(colors:[Color.white.opacity(dark ? 0.16 : 0.5),.clear],center:.trailing,startRadius:0,endRadius:430)
+        }.ignoresSafeArea()
+    }
+}
+struct CircleButton:View {
+    let icon:String
+    let help:String
+    let action:()->Void
+    var body:some View {
+        Button(action:action) {
+            Image(systemName:icon).font(.system(size:14,weight:.semibold)).frame(width:36,height:36)
+                .background(Circle().fill(Color.primary.opacity(0.10))).contentShape(Circle())
+        }.buttonStyle(.plain).help(help).accessibilityLabel(help)
+    }
+}
+struct DockButton:View {
+    let icon:String
+    let help:String
+    let colors:[Color]
+    var badge = 0
+    var active = false
+    var iconColor = Color.white
+    let action:()->Void
+    @State private var hover = false
+    @Environment(\.accessibilityReduceMotion) private var still
+    var body:some View {
+        Button(action:action) {
+            Image(systemName:icon).font(.system(size:15,weight:.semibold)).foregroundColor(iconColor)
+                .frame(width:36,height:36)
+                .background(Circle().fill(LinearGradient(colors:colors,startPoint:.top,endPoint:.bottom)))
+                .overlay(alignment:.topTrailing) {
+                    if badge > 0 {
+                        Text(String(badge)).font(.system(size:10,weight:.bold)).foregroundColor(.white)
+                            .padding(.horizontal,5).padding(.vertical,2).background(Capsule().fill(Color.red))
                     }
-                    .shadow(color:DS.shadow,radius:8,y:3)
-            }
-            .overlay(shape.strokeBorder(border,lineWidth:1))
+                }
+                .overlay(alignment:.bottom) { if active { Circle().fill(Color.primary).frame(width:4,height:4).offset(y:5) } }
+        }.buttonStyle(.plain)
+            .scaleEffect(hover && !still ? 1.12 : 1).offset(y:hover && !still ? -2 : 0)
+            .onHover { value in withAnimation(still ? nil : .spring(response:0.35,dampingFraction:0.65)) { hover = value } }
+            .help(help).accessibilityLabel(help)
     }
 }
 extension View {
@@ -36,25 +87,27 @@ struct RailItem:View {
     let icon:String
     let selected:Bool
     let badge:Int
+    let expanded:Bool
+    let height:CGFloat
     let action:()->Void
     @State private var hover = false
     var body:some View {
         Button(action:action) {
             HStack(spacing:DS.Space.s) {
-                Image(systemName:icon).frame(width:22).foregroundColor(selected ? DS.onAccent : .secondary)
-                Text(title).font(DS.TypeStyle.body.weight(selected ? .semibold : .regular))
-                Spacer(minLength:2)
-                if badge > 0 {
-                    Text(String(badge)).font(DS.TypeStyle.meta.bold()).monospacedDigit()
-                        .padding(.horizontal,6).padding(.vertical,2).background(Capsule().fill(selected ? DS.onAccent.opacity(0.18) : DS.selection))
+                Image(systemName:icon).font(.system(size:min(height * 0.46,21),weight:.semibold)).frame(width:expanded ? 30 : 46)
+                    .overlay(alignment:.topTrailing) { if badge > 0 && !expanded { Circle().fill(Color.red).frame(width:8,height:8).offset(x:-4,y:-3) } }
+                if expanded {
+                    Text(title).font(DS.TypeStyle.body.weight(.semibold)).lineLimit(1)
+                    Spacer(minLength:2)
+                    if badge > 0 {
+                        Text(String(badge)).font(DS.TypeStyle.meta.bold()).monospacedDigit()
+                            .padding(.horizontal,7).padding(.vertical,2).background(Capsule().fill(Color.primary.opacity(0.18)))
+                    }
                 }
-            }.padding(.horizontal,DS.Space.s).frame(height:34).contentShape(Rectangle())
-                .foregroundColor(selected ? DS.onAccent : .primary)
-                .background {
-                    if selected { RoundedRectangle(cornerRadius:DS.Radius.m).fill(DS.selected) }
-                    else if hover { RoundedRectangle(cornerRadius:DS.Radius.m).fill(DS.hover) }
-                }
-        }.buttonStyle(.plain).onHover { hover = $0 }
+            }.padding(.horizontal,expanded ? 6 : 0).frame(height:min(height - 3,46)).frame(maxWidth:.infinity)
+                .background(Capsule().fill(Color.primary.opacity(selected ? 0.22 : (hover ? 0.10 : 0))))
+                .frame(height:height).contentShape(Rectangle())
+        }.buttonStyle(.plain).onHover { hover = $0 }.help(title).accessibilityLabel(title)
     }
 }
 struct Metric:View {
@@ -183,7 +236,7 @@ struct SiteBrowser:View {
         }
     }
     @ViewBuilder var projectBackground:some View {
-        if glass && !reduced { Glass().overlay(DS.wash) }
+        if glass && !reduced { Color.primary.opacity(0.05) }
         else { Color(nsColor:.controlBackgroundColor) }
     }
     private func startLabel(_ site:Site,_ live:Bool) -> String {

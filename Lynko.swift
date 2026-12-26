@@ -321,6 +321,11 @@ struct Dashboard: View {
     let icons = ["square.grid.2x2","globe","terminal","server.rack","envelope","doc.text","hexagon","lock.shield","network","tray.full","ladybug","puzzlepiece","keyboard","info.circle","arrow.down.circle","stethoscope"]
     let clock = Timer.publish(every:2,on:.main,in:.common).autoconnect()
     @State private var query = ""
+    @State private var railOpen = false
+    /// "iconos", "cursor" o "abierta"; se elige en Ajustes.
+    @AppStorage("sidebarMode") private var sidebarMode = "cursor"
+    @State private var history = [Int]()
+    @State private var goingBack = false
     @State private var persistenceNotice = ""
     @State private var securityFindings = [String]()
     @AppStorage("glass") private var glass = true
@@ -347,19 +352,18 @@ struct Dashboard: View {
         still ? .identity : .opacity.combined(with:.move(edge:.trailing))
     }
     var body:some View {
-        HStack(spacing:0) {
-            navigation
+        ZStack(alignment:.topLeading) {
             VStack(spacing:0) {
-                header
-                Divider()
-                ZStack {
-                    activePage.id(page).transition(changePage)
-                }.animation(still ? nil : .easeOut(duration:0.18),value:page)
-            }.frame(maxWidth:.infinity,maxHeight:.infinity)
-                .background(LinearGradient(colors:[reduced ? Color.clear : DS.wash,.clear],startPoint:.topLeading,endPoint:.bottomTrailing))
-                .background(Color(nsColor:.windowBackgroundColor))
+                mainPanel
+                dock.padding(.top,8)
+            }.padding(.leading,sidebarMode == "abierta" ? 212 : 88).padding(.trailing,16).padding(.top,34).padding(.bottom,6)
+            navigation.padding(.leading,14).padding(.top,34).padding(.bottom,6)
         }.frame(minWidth:935,minHeight:610)
+            .background(AuroraBackdrop(translucent:glass && !reduced))
             .preferredColorScheme(appearance == "claro" ? .light : (appearance == "oscuro" ? .dark : nil))
+            .onChange(of:page) { [page] _ in
+                if goingBack { goingBack = false } else { history.append(page) }
+            }
             .onReceive(clock) { _ in
                 if NSApp.isActive && (page == 8 || page == 9 || page == 10) { tools.refresh() } }
             .onChange(of:model.sites.map { $0.id }) { ids in
@@ -377,61 +381,114 @@ struct Dashboard: View {
             .background(shortcutButtons).font(DS.TypeStyle.body).tint(DS.accent)
     }
     @State private var previousCount = 0
-    var navigation:some View {
-        VStack(spacing:0) {
-            HStack(spacing:9) {
-                LynkoLogo(size:32)
-                Text("Lynko").font(DS.TypeStyle.page)
-                Spacer()
-            }.padding(.horizontal,18).padding(.top,25).frame(height:76)
-            ScrollView {
-                VStack(spacing:2) {
-                    ForEach([0,1,2,6,7,8,3,4,9,10,5,15,12,11,14,13],id:\.self) { i in
-                        if i == 1 || i == 3 || i == 9 {
-                            Text(i == 1 ? "DESARROLLO" : (i == 3 ? "SERVICIOS" : "HERRAMIENTAS"))
-                                .font(DS.TypeStyle.meta.bold()).tracking(0.8).foregroundColor(.secondary)
-                                .frame(maxWidth:.infinity,alignment:.leading).padding(.leading,DS.Space.m).padding(.top,DS.Space.l).padding(.bottom,DS.Space.xs)
+    private var mainPanel:some View {
+        let shape = RoundedRectangle(cornerRadius:32,style:.continuous)
+        return VStack(spacing:0) {
+            header
+            ZStack {
+                activePage.id(page).transition(changePage)
+            }.animation(still ? nil : .spring(response:0.45,dampingFraction:0.88),value:page)
+                .frame(maxWidth:.infinity,maxHeight:.infinity)
+                .padding(.bottom,10)
+        }
+        .background(shape.fill(panelFill))
+        .clipShape(shape)
+        .overlay(shape.strokeBorder(Color.white.opacity(0.18)).allowsHitTesting(false))
+    }
+    private var panelFill:Color {
+        if reduced { return Color(nsColor:.windowBackgroundColor) }
+        return Color(nsColor:.windowBackgroundColor).opacity(glass ? 0.55 : 0.92)
+    }
+    private var railExpanded:Bool {
+        sidebarMode == "abierta" || (sidebarMode == "cursor" && railOpen)
+    }
+    private var railFloating:Bool { sidebarMode == "cursor" && railOpen }
+    private var navigation:some View {
+        let shape = RoundedRectangle(cornerRadius:30,style:.continuous)
+        return VStack(spacing:4) {
+            LynkoLogo(size:36).padding(.top,10).padding(.bottom,4)
+            GeometryReader { geo in
+                // Reparte todo el alto entre los 16 iconos; si la ventana es muy baja, se desplaza.
+                let slot = min(max((geo.size.height - 30) / 16,34),58)
+                ScrollView(.vertical,showsIndicators:false) {
+                    VStack(spacing:0) {
+                        ForEach([0,1,2,6,7,8,3,4,9,10,5,15,12,11,14,13],id:\.self) { i in
+                            if i == 1 || i == 3 || i == 9 { Divider().padding(.horizontal,12).frame(height:8) }
+                            RailItem(title:pages[i],icon:icons[i],selected:i == page,badge:badge(i),expanded:railExpanded,height:slot) { page = i }
                         }
-                        RailItem(title:pages[i],icon:icons[i],selected:i == page,badge:badge(i)) { withAnimation(still ? nil : .easeOut(duration:0.18)) { page = i } }
-                    }
-                }.padding(.horizontal,10).padding(.bottom,DS.Space.s)
+                    }.padding(.horizontal,6).frame(minHeight:geo.size.height)
+                }
+            }.padding(.bottom,4)
+        }
+        .frame(width:railExpanded ? 184 : 60)
+        .background(shape.fill(Color(nsColor:.windowBackgroundColor).opacity(railFloating || reduced ? 0.97 : 0.55)))
+        .clipShape(shape)
+        .overlay(shape.strokeBorder(Color.white.opacity(0.22)).allowsHitTesting(false))
+        .shadow(color:.black.opacity(railFloating ? 0.28 : 0.10),radius:14,y:5)
+        .onHover { value in withAnimation(still ? nil : .spring(response:0.4,dampingFraction:0.8)) { railOpen = value } }
+    }
+    private func goBack() {
+        guard let previous = history.popLast() else { return }
+        goingBack = previous != page
+        page = previous
+    }
+    private var greeting:String {
+        let hour = Calendar.current.component(.hour,from:Date())
+        if hour < 12 { return "Buenos días" }
+        return hour < 19 ? "Buenas tardes" : "Buenas noches"
+    }
+    private var header:some View {
+        HStack(spacing:10) {
+            if page != 0 {
+                Image(systemName:icons[page]).font(.system(size:16,weight:.semibold))
+                    .frame(width:40,height:40).background(Circle().fill(Color.primary.opacity(0.10)))
             }
-            Divider()
-            Button { page = 4 } label: {
-                StatusPill(live:model.smtp.isEmpty,port:1025,service:"SMTP").padding(DS.Space.m)
-            }.buttonStyle(.plain)
-        }.frame(width:200).background(backdrop)
-    }
-    @ViewBuilder var backdrop:some View {
-        if glass && !reduced { Glass() }
-        else { Color(nsColor:.controlBackgroundColor) }
-    }
-    var header:some View {
-        HStack(spacing:14) {
-            Text(pages[page]).font(DS.TypeStyle.page)
+            Text(page == 0 ? greeting : pages[page]).font(.system(size:24,weight:.bold)).lineLimit(1)
             Spacer()
+            CircleButton(icon:"chevron.left",help:"Volver",action:goBack)
+                .disabled(history.isEmpty).opacity(history.isEmpty ? 0.4 : 1)
             if page == 1 {
                 HStack {
                     Image(systemName:"magnifyingglass").foregroundColor(.secondary)
                     TextField("Buscar sitio o carpeta",text:$query).textFieldStyle(.plain)
-                    if !query.isEmpty { Button { query = "" } label: { Image(systemName:"xmark.circle.fill") }.buttonStyle(LynkoButton(.icon)).help("Limpiar búsqueda") }
-                }.padding(7).frame(width:254).background(DS.hover).cornerRadius(DS.Radius.s)
-                Button { model.add(php) } label: { Image(systemName:"plus") }.buttonStyle(LynkoButton(.icon)).help("Agregar sitio (⌘N)")
-            } else if page == 0 {
-                Button(action:showPreferences) { Image(systemName:"gearshape") }.buttonStyle(LynkoButton(.icon)).help("Ajustes (⌘,)")
+                    if !query.isEmpty { Button { query = "" } label: { Image(systemName:"xmark.circle.fill") }.buttonStyle(.plain).help("Limpiar búsqueda") }
+                }.padding(.horizontal,12).frame(width:230,height:36).background(Capsule().fill(Color.primary.opacity(0.08)))
+                CircleButton(icon:"plus",help:"Agregar sitio (⌘N)") { model.add(php) }
             } else if page == 4 {
                 Text(mailbox.items.count == 1 ? "1 mensaje" : "\(mailbox.items.count) mensajes").foregroundColor(.secondary)
             }
-            Button { palette = true } label: {
-                Label("⌘K",systemImage:"magnifyingglass").font(DS.TypeStyle.meta)
-            }.help("Paleta de comandos (⌘K)")
-        }.padding(.horizontal,22).frame(height:DS.header)
+            CircleButton(icon:"magnifyingglass",help:"Paleta de comandos (⌘K)") { palette = true }
+            CircleButton(icon:appearance == "oscuro" ? "sun.max.fill" : "moon.fill",help:"Cambiar entre claro y oscuro") {
+                appearance = appearance == "oscuro" ? "claro" : "oscuro"
+            }
+            CircleButton(icon:"gearshape.fill",help:"Ajustes (⌘,)",action:showPreferences)
+        }.padding(.horizontal,24).frame(height:72)
+    }
+    private func dockItem(_ i:Int,_ icon:String,_ colors:[Color]) -> DockButton {
+        DockButton(icon:icon,help:pages[i],colors:colors,badge:i == 4 ? unreadCount : 0,active:page == i) { page = i }
+    }
+    private var dock:some View {
+        HStack(spacing:22) {
+            dockItem(1,"globe",[Color(red:0.45,green:0.75,blue:0.98),Color(red:0.19,green:0.41,blue:0.90)])
+            dockItem(4,"envelope.fill",[Color(red:0.98,green:0.78,blue:0.40),Color(red:0.90,green:0.53,blue:0.22)])
+            dockItem(2,"terminal.fill",[Color(red:0.93,green:0.50,blue:0.75),Color(red:0.77,green:0.22,blue:0.53)])
+            dockItem(3,"server.rack",[Color(red:0.55,green:0.85,blue:0.62),Color(red:0.28,green:0.63,blue:0.38)])
+            dockItem(5,"doc.text.fill",[Color(red:0.69,green:0.61,blue:0.97),Color(red:0.42,green:0.31,blue:0.83)])
+            Divider().frame(height:24)
+            DockButton(icon:"play.fill",help:"Iniciar todos los sitios",colors:[.green,Color(red:0.10,green:0.50,blue:0.25)]) { model.startSites(automatic:false) }
+                .disabled(model.sites.isEmpty).opacity(model.sites.isEmpty ? 0.45 : 1)
+            DockButton(icon:"stop.fill",help:"Detener todos los servidores",colors:[Color(red:0.95,green:0.43,blue:0.45),Color(red:0.82,green:0.22,blue:0.27)]) { stopServers(model,tools) }
+            dockItem(15,"stethoscope",[Color(white:0.25),Color(white:0.08)])
+        }
+        .padding(.horizontal,26).padding(.vertical,6)
+        .background(.ultraThinMaterial,in:Capsule())
+        .overlay(Capsule().strokeBorder(Color.white.opacity(0.25)).allowsHitTesting(false))
     }
     private var notifications:some View {
         VStack(alignment:.trailing,spacing:DS.Space.s) {
             if !model.error.isEmpty { notice(model.error,true) }
             if !tools.status.isEmpty { notice(tools.status,false) }
-        }.frame(maxWidth:390).padding(DS.Space.l)
+        }.frame(maxWidth:390).padding(DS.Space.l).padding(.bottom,72)
     }
     private func notice(_ value:String,_ error:Bool) -> some View {
         let info = !error && (value.hasPrefix("Proceso iniciado") || value.hasSuffix(" detenido") ||
@@ -492,18 +549,59 @@ struct Dashboard: View {
             }.buttonStyle(LynkoButton(.icon)).help((managed ? "Detener " : "Iniciar ") + site.name).disabled(model.starting.contains(site.port))
         }.padding(DS.Space.s).modifier(HoverRow(selected:false))
     }
+    private func heroStat(_ value:Int,_ label:String) -> some View {
+        VStack(alignment:.leading,spacing:2) {
+            Text(String(value)).font(.system(size:22,weight:.bold)).monospacedDigit()
+            Text(label).font(DS.TypeStyle.meta).foregroundColor(.secondary)
+        }.padding(.leading,12).overlay(alignment:.leading) { Rectangle().fill(DS.accent).frame(width:2) }
+    }
+    private var heroCard:some View {
+        VStack(alignment:.leading,spacing:14) {
+            Text("Sitios activos").font(.headline)
+            HStack(alignment:.firstTextBaseline,spacing:8) {
+                Text(String(liveCount)).font(.system(size:44,weight:.bold)).monospacedDigit()
+                Text("de \(model.sites.count) registrados").foregroundColor(.secondary)
+            }
+            HStack(spacing:28) {
+                heroStat(model.running.count,"procesos PHP")
+                heroStat(mailbox.items.count,"correos")
+                heroStat(unreadCount,"sin leer")
+                Spacer()
+            }
+            quickActions
+        }.panel()
+    }
+    private func meter(_ label:String,_ value:Int,_ total:Int) -> some View {
+        let fraction = total > 0 ? min(1,CGFloat(value) / CGFloat(total)) : 0
+        return VStack(spacing:4) {
+            HStack { Text(label).fontWeight(.semibold); Spacer(); Text("\(value) de \(total)").monospacedDigit() }.font(DS.TypeStyle.meta)
+            GeometryReader { geo in
+                ZStack(alignment:.leading) {
+                    Capsule().fill(Color.primary.opacity(0.10))
+                    Capsule().fill(DS.accent).frame(width:geo.size.width * fraction)
+                }
+            }.frame(height:8).animation(still ? nil : .spring(response:0.6,dampingFraction:0.8),value:fraction)
+        }
+    }
+    private var servicesCard:some View {
+        let queues = model.sites.filter { model.running.contains($0.worker) }.count
+        let total = model.sites.count
+        return VStack(alignment:.leading,spacing:14) {
+            Text("Entorno").font(.headline)
+            meter("Sitios activos",liveCount,total)
+            meter("Colas activas",queues,total)
+            meter("Correos leídos",min(mailbox.opened.count,mailbox.items.count),mailbox.items.count)
+            Button { page = 4 } label: { StatusPill(live:model.smtp.isEmpty,port:1025,service:"SMTP") }.buttonStyle(.plain)
+        }.panel()
+    }
     var overview:some View {
         VStack(alignment:.leading,spacing:18) {
             if updates.release?.state == "ready" {
                 Button { page = 14 } label: { Label(updates.status,systemImage:"arrow.down.circle.fill") }
                     .buttonStyle(LynkoButton())
             }
-            HStack(spacing:DS.Space.m) {
-                Metric(title:"Sitios",value:model.sites.count,symbol:"globe",context:"\(liveCount) activos")
-                Metric(title:"Procesos PHP",value:model.running.count,symbol:"terminal",context:"\(model.running.count - liveCount) en cola")
-                Metric(title:"Correos",value:mailbox.items.count,symbol:"envelope",context:"\(unreadCount) sin leer")
-            }
-            quickActions
+            heroCard
+            servicesCard
             VStack(alignment:.leading,spacing:DS.Space.s) {
                 Row("Entorno local") { Button("Ver sitios") { page = 1 } }
                 if model.sites.isEmpty { Text("Agrega una carpeta de Laravel para iniciar tu primer sitio.").foregroundColor(.secondary) }

@@ -468,6 +468,7 @@ func showPreferences() {
 struct LynkoSettings:View {
     @AppStorage("glass") private var glass = true
     @AppStorage("appearance") private var appearance = "sistema"
+    @AppStorage("sidebarMode") private var sidebarMode = "cursor"
     @Environment(\.accessibilityReduceTransparency) private var reduced
     var body:some View {
         VStack(alignment:.leading,spacing:DS.Space.l) {
@@ -479,6 +480,12 @@ struct LynkoSettings:View {
                     Text("Seguir al sistema").tag("sistema")
                     Text("Claro").tag("claro")
                     Text("Oscuro").tag("oscuro")
+                }.pickerStyle(.segmented).labelsHidden()
+                Text("Barra lateral").foregroundColor(.secondary)
+                Picker("Barra lateral",selection:$sidebarMode) {
+                    Text("Solo iconos").tag("iconos")
+                    Text("Al pasar el cursor").tag("cursor")
+                    Text("Siempre abierta").tag("abierta")
                 }.pickerStyle(.segmented).labelsHidden()
                 Toggle("Transparencia en la navegación",isOn:$glass).toggleStyle(.switch).disabled(reduced)
                 if reduced { Text("macOS tiene activada la opción Reducir transparencia.").foregroundColor(.secondary) }

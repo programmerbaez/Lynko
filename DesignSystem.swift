@@ -134,15 +134,16 @@ struct LynkoButton:ButtonStyle {
             if hover && enabled { return DS.selection }
             return kind == .icon ? .clear : DS.hover
         }
+        private var base:Color {
+            kind == .icon ? fill : Color.primary.opacity(hover && enabled ? 0.18 : 0.10)
+        }
         var body:some View {
             configuration.label.font(DS.TypeStyle.body.weight(.medium))
                 .foregroundColor(kind == .primary ? DS.onAccent : .primary)
                 .padding(.horizontal,kind == .icon ? DS.Space.s : DS.Space.m)
                 .padding(.vertical,DS.Space.xs).frame(minHeight:29)
                 .background {
-                    RoundedRectangle(cornerRadius:DS.Radius.s)
-                        .fill(kind == .primary ? DS.primaryGradient : LinearGradient(colors:[fill,fill],startPoint:.top,endPoint:.bottom))
-                        .shadow(color:kind == .primary ? DS.accent.opacity(0.20) : .clear,radius:5,y:2)
+                    Capsule().fill(kind == .primary ? DS.primaryGradient : LinearGradient(colors:[base,base],startPoint:.top,endPoint:.bottom))
                 }
                 .contentShape(Rectangle()).opacity(enabled ? (configuration.isPressed ? 0.68 : 1) : 0.45)
                 .brightness(kind == .primary && enabled && hover ? 0.05 : 0)
